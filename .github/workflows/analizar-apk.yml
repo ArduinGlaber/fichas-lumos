@@ -1,0 +1,68 @@
+name: Analizar APK de Fichas Lumos
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_analysis:
+        description: "Publicar el análisis del APK como artifact"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  analizar-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Descargar APK público desde Google Drive
+        env:
+          DRIVE_FILE_ID: 1xoACDKWFePIftnd64qpChM0e4GQ5jqQW
+        run: |
+          python3 -m pip install --user gdown
+          "$HOME/.local/bin/gdown" "https://drive.google.com/uc?id=$DRIVE_FILE_ID" -O /tmp/fichas-lumos.apk
+          test -s /tmp/fichas-lumos.apk
+          file /tmp/fichas-lumos.apk
+          unzip -t /tmp/fichas-lumos.apk
+
+      - name: Instalar herramientas Android
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool
+
+      - name: Decodificar APK y extraer inventario
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p apk-analysis
+          apktool d -f /tmp/fichas-lumos.apk -o apk-analysis/decoded
+          unzip -Z1 /tmp/fichas-lumos.apk > apk-analysis/ARCHIVE_CONTENTS.txt
+          sha256sum /tmp/fichas-lumos.apk > apk-analysis/SHA256.txt
+          {
+            echo "# Análisis del APK Fichas Lumos"
+            echo
+            echo "- APK descargado desde el enlace de Drive proporcionado."
+            echo "- SHA-256: $(sha256sum /tmp/fichas-lumos.apk | cut -d' ' -f1)"
+            echo "- Entradas del paquete: $(wc -l < apk-analysis/ARCHIVE_CONTENTS.txt)"
+            echo "- Manifest decodificado: apk-analysis/decoded/AndroidManifest.xml"
+            echo "- Recursos: apk-analysis/decoded/res/"
+            echo "- Código Smali: apk-analysis/decoded/smali*/"
+            echo "- Assets: apk-analysis/decoded/assets/"
+            echo
+            echo "El APK se analiza como referencia de interfaz y comportamiento. No se modifica ni se publica el APK original."
+          } > apk-analysis/INFORME.md
+          rm -f /tmp/fichas-lumos.apk
+
+      - name: Publicar análisis
+        if: ${{ inputs.publish_analysis == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fichas-lumos-apk-analysis
+          path: apk-analysis/
+          if-no-files-found: error
+          retention-days: 30

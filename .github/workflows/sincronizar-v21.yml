@@ -1,0 +1,155 @@
+name: Sincronizar y reconstruir Fichas Lumos v21
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [recovery/preserve-bytecode]
+    paths: ['.github/workflows/sincronizar-v21.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  sync-and-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout de la rama de recuperación
+        uses: actions/checkout@v4
+        with:
+          ref: recovery/preserve-bytecode
+          fetch-depth: 0
+
+      - name: Descargar y verificar el paquete v21 desde Drive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check gdown
+          gdown --fuzzy 'https://drive.google.com/file/d/16WGEXEZ3gR4QMDjK9Kx1tbSUwnZt63jI/view?usp=drivesdk' -O /tmp/lumos-v21.zip
+          echo 'a7327a421820b90637c5c7a17f5c71d5e21f6ebd2a210fe23206b11952ad0fc2  /tmp/lumos-v21.zip' | sha256sum --check
+          mkdir -p /tmp/lumos-v21
+          unzip -q /tmp/lumos-v21.zip -d /tmp/lumos-v21
+          SRC=/tmp/lumos-v21/lumos-recovery-working-set
+          test -s "$SRC/python/main.py"
+          test -s "$SRC/python/estudio.py"
+          test -s "$SRC/scripts/build_private_tar.py"
+          test -s "$SRC/.github/workflows/reconstruir-apk-v21.yml"
+          if find "$SRC" -type f \( -name clientes.json -o -name private.tar -o -name meta.json \) | grep -q .; then
+            echo 'El paquete contiene datos privados o un private.tar no permitido.' >&2
+            exit 1
+          fi
+          if [[ -e python/clientes.json ]]; then
+            echo 'El repositorio ya contiene python/clientes.json; se aborta para proteger datos.' >&2
+            exit 1
+          fi
+          mkdir -p python/tests/fixtures reconstruction scripts .github/workflows
+          cp "$SRC/python/main.py" python/main.py
+          cp "$SRC/python/estudio.py" python/estudio.py
+          cp "$SRC/python/sitecustomize.py" python/sitecustomize.py
+          cp "$SRC/python/index.html" python/index.html
+          cp "$SRC/index.html" index.html
+          cp -a "$SRC/python/tests/." python/tests/
+          cp "$SRC/reconstruction/NEW_CLIENT_FEATURE.md" reconstruction/
+          cp "$SRC/RECOVERY_STATUS.md" RECOVERY_STATUS.md
+          cp "$SRC/scripts/build_private_tar.py" scripts/build_private_tar.py
+          cp "$SRC/.github/workflows/reconstruir-apk-v21.yml" .github/workflows/reconstruir-apk-v21.yml
+          git diff --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add python/main.py python/estudio.py python/sitecustomize.py python/index.html index.html python/tests/ reconstruction/NEW_CLIENT_FEATURE.md RECOVERY_STATUS.md scripts/build_private_tar.py .github/workflows/reconstruir-apk-v21.yml
+          if ! git diff --cached --quiet; then
+            git commit -m 'Integrate Fichas Lumos recovery candidate v21'
+            git push origin HEAD:recovery/preserve-bytecode
+          else
+            echo 'Las fuentes v21 ya están sincronizadas.'
+          fi
+
+      - name: Preparar CPython 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Preparar Java y Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Instalar Android build-tools
+        run: sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+
+      - name: Instalar pytest
+        run: python -m pip install --disable-pip-version-check pytest
+
+      - name: Ejecutar regresiones focalizadas
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd python
+          for test in \
+            tests/test_archivos_regression.py \
+            tests/test_cache_control.py \
+            tests/test_crear_cliente_regression.py \
+            tests/test_descargar_progreso.py \
+            tests/test_editar_cliente.py \
+            tests/test_estudio_energetico.py \
+            tests/test_frontend_new_client.py \
+            tests/test_import_export_clientes.py \
+            tests/test_v19_concurrencia.py \
+            tests/test_v19_dict.py \
+            tests/test_v19_drive_config.py \
+            tests/test_v19_guardia.py \
+            tests/test_v19_pendiente.py; do
+            echo "=== $test"
+            timeout --signal=TERM --kill-after=5 45s python -m pytest -q "$test"
+          done
+          python -m py_compile main.py estudio.py
+
+      - name: Construir private.tar limpio para CPython 3.14
+        run: python scripts/build_private_tar.py --source python --output /tmp/private.tar
+
+      - name: Descargar base Android saneada
+        uses: actions/download-artifact@v4
+        with:
+          name: fichas-lumos-apk-analysis-sanitized
+          path: /tmp/lumos-base
+          repository: ${{ github.repository }}
+          run-id: '50842241589'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Reconstruir, alinear y firmar APK de prueba
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=/tmp/lumos-base/decoded
+          test -s "$BASE/AndroidManifest.xml"
+          test -s "$BASE/lib/arm64-v8a/libpython3.14.so"
+          if find "$BASE" -type f \( -name clientes.json -o -name private.tar \) | grep -q .; then
+            echo 'La base Android contiene datos privados.' >&2
+            exit 1
+          fi
+          mkdir -p "$BASE/assets"
+          cp /tmp/private.tar "$BASE/assets/private.tar"
+          curl -fsSL -o /tmp/apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
+          java -jar /tmp/apktool.jar b "$BASE" -o /tmp/fichas-lumos-unsigned.apk
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          "$BT/zipalign" -p -f 4 /tmp/fichas-lumos-unsigned.apk /tmp/fichas-lumos-aligned.apk
+          keytool -genkeypair -keystore /tmp/lumos-test.keystore -storepass android -keypass android \
+            -alias lumos-test -keyalg RSA -keysize 2048 -validity 30 \
+            -dname 'CN=Fichas Lumos Test, OU=Recovery, O=Lumos, L=NA, S=NA, C=US'
+          "$BT/apksigner" sign --ks /tmp/lumos-test.keystore --ks-key-alias lumos-test \
+            --ks-pass pass:android --key-pass pass:android --out /tmp/fichas-lumos-v21-test.apk /tmp/fichas-lumos-aligned.apk
+          "$BT/apksigner" verify --verbose /tmp/fichas-lumos-v21-test.apk
+          unzip -l /tmp/fichas-lumos-v21-test.apk | grep 'assets/private.tar'
+          rm -f /tmp/lumos-test.keystore /tmp/fichas-lumos-unsigned.apk /tmp/fichas-lumos-aligned.apk /tmp/private.tar
+
+      - name: Publicar APK de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: fichas-lumos-v21-apk-test
+          path: /tmp/fichas-lumos-v21-test.apk
+          if-no-files-found: error
+          retention-days: 7

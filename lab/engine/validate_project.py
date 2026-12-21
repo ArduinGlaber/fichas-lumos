@@ -36,8 +36,9 @@ def validate(project_path: Path, schema_path: Path) -> dict[str, Any]:
 def build_plan(project: dict[str, Any]) -> dict[str, Any]:
     return {
         "plan_version": 1,
-        "status": "contract_validated",
+        "status": "source_generation_available",
         "generation_ready": False,
+        "source_generation_ready": True,
         "project_id": project["project"]["id"],
         "project_name": project["project"]["name"],
         "goal": project["brief"]["user_goal"],
@@ -45,14 +46,17 @@ def build_plan(project: dict[str, Any]) -> dict[str, Any]:
         "requirements": project["requirements"],
         "acceptance": project["acceptance"],
         "privacy": project["privacy"],
+        "selected_adapter": project["target"].get("stack", "auto"),
+        "ui_strategy": project["target"].get("frontend", "html-css-js"),
+        "logic_language": project["target"].get("backend", "python"),
         "planned_stages": [
-            "resolve_stack_and_dependencies", "generate_application_source",
+            "resolve_stack_and_dependencies", "generate_python_web_source",
             "run_unit_and_static_checks", "build_debug_apk",
             "run_android_emulator_tests", "publish_source_and_evidence"
         ],
         "blocked_on": [
-            "The application source-generation adapter is not implemented yet.",
-            "A target stack/build adapter must be selected and installed."
+            "Android packaging adapter is not implemented; source scaffold is not an APK.",
+            "Emulator and physical-device acceptance remain mandatory for Android delivery."
         ]
     }
 

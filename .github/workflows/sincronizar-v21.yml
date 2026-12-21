@@ -203,11 +203,6 @@ jobs:
           sw_vers >> "${RUNNER_TEMP}/lumos-emulator-evidence/runner.txt"
           sysctl -n machdep.cpu.brand_string >> "${RUNNER_TEMP}/lumos-emulator-evidence/runner.txt" 2>&1 || true
 
-      - name: Instalar GNU coreutils para límites de tiempo portables
-        run: |
-          brew install coreutils
-          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
-
       - name: Emular instalación y arranque Android antes de publicar
         uses: ReactiveCircus/android-emulator-runner@v2
         with:

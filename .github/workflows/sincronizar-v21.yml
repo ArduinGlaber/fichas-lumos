@@ -3,7 +3,7 @@ name: Sincronizar y reconstruir Fichas Lumos v21
 on:
   workflow_dispatch:
   push:
-    branches: [recovery/preserve-bytecode]
+    branches: [recovery/preserve-bytecode, feature/android-emulator-redmi10]
     paths: ['.github/workflows/sincronizar-v21.yml']
 
 permissions:
@@ -18,7 +18,7 @@ jobs:
       - name: Checkout de la rama de recuperación
         uses: actions/checkout@v4
         with:
-          ref: recovery/preserve-bytecode
+          ref: ${{ github.ref }}
           fetch-depth: 0
 
       - name: Descargar y verificar el paquete v21 desde Drive
@@ -75,7 +75,7 @@ jobs:
           git add python/main.py python/estudio.py python/sitecustomize.py python/index.html index.html python/tests/ reconstruction/NEW_CLIENT_FEATURE.md RECOVERY_STATUS.md scripts/build_private_tar.py
           if ! git diff --cached --quiet; then
             git commit -m 'Integrate Fichas Lumos recovery candidate v21'
-            git push origin HEAD:recovery/preserve-bytecode
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           else
             echo 'Las fuentes v21 ya están sincronizadas.'
           fi

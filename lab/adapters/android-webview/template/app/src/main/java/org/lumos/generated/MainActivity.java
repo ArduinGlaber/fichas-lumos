@@ -2,6 +2,8 @@ package org.lumos.generated;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.net.Uri;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -28,7 +30,14 @@ public final class MainActivity extends Activity {
             webView.getSettings().setDomStorageEnabled(true);
             webView.getSettings().setAllowFileAccess(false);
             webView.getSettings().setAllowContentAccess(false);
-            webView.setWebViewClient(new WebViewClient());
+            webView.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                    Uri uri = request.getUrl();
+                    boolean trustedLocalOrigin = "http".equals(uri.getScheme())
+                            && "127.0.0.1".equals(uri.getHost()) && uri.getPort() == 8765;
+                    return !trustedLocalOrigin;
+                }
+            });
             webView.setWebChromeClient(new WebChromeClient());
             setContentView(webView);
             webView.loadUrl(url);

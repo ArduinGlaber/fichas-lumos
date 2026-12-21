@@ -22,7 +22,11 @@ capture_diagnostics() {
 trap capture_diagnostics EXIT
 
 test -s "$APK"
-AAPT="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0/aapt"
+AAPT=""
+for candidate in "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt; do
+  if [[ -x "$candidate" ]]; then AAPT="$candidate"; fi
+done
+test -n "$AAPT" || { echo "::error::No se encontró aapt en el Android SDK."; exit 1; }
 "$AAPT" dump badging "$APK" > "$EVIDENCE/apk-badging.txt"
 MIN_SDK="$(sed -n "s/^sdkVersion:'\\([0-9][0-9]*\\)'.*/\\1/p" "$EVIDENCE/apk-badging.txt" | head -n1)"
 if [[ -z "$MIN_SDK" || "$MIN_SDK" -gt 30 ]]; then

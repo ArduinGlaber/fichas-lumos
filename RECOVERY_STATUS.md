@@ -87,4 +87,4 @@ No incorporar el antiguo `private.tar` ni datos reales a GitHub, fixtures o arte
 
 
 - Prueba adicional de migración: confirma que importar JSON elimina metadata/adjuntos locales antiguos y que restaurar después el ZIP vuelve a asociar archivos mediante el ID original. Las 3 pruebas de import/export pasan.
-- Paquete local actualizado: `lumos-recovery-working-set-v21.zip`, SHA-256 `e4a77cbe57c1ec623591d6653899dba6689c2c2ebe237acd26d8bab7bebc4869`. El paquete no contiene el `private.tar` original ni datos reales.
+- Paquete local actualizado: `lumos-recovery-working-set-v21.zip`, SHA-256 `38b153cfedf8ca085245ace790c3ac1d843189b36a1753b6cf1b4b5981150407`. El paquete no contiene el `private.tar` original ni datos reales.

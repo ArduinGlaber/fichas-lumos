@@ -1,12 +1,17 @@
-name: Recuperar código Python desde APK
+name: Recuperar código Python desde paquete público de Drive
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_results:
+        description: "Publicar el código recuperado como artifact (visible para quienes accedan al repo público)"
+        required: true
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
       - ".github/workflows/recuperar.yml"
-      - "recovery/input/**"
 
 permissions:
   contents: read
@@ -19,35 +24,88 @@ jobs:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Preparar herramientas
+      - name: Descargar paquete público de Drive
+        run: |
+          python3 -m pip install --user gdown
+          "$HOME/.local/bin/gdown" "https://drive.google.com/uc?id=1Ac_KqZqek7VhFyEcvc17vrFKeuTg1GcZ" -O /tmp/lumos-recovery-package
+          test -s /tmp/lumos-recovery-package
+
+      - name: Extraer únicamente archivos .pyc
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/lumos-pyc recovery-output/logs recovery-output/source recovery-output/disassembly
+          python3 - <<'PY'
+          import base64, io, os, tarfile, zipfile
+          from pathlib import PurePosixPath
+          target = "/tmp/lumos-pyc"
+          seen, total, count = set(), 0, 0
+          MAX_TOTAL, MAX_DEPTH = 100 * 1024 * 1024, 5
+          def safe_name(name):
+              p = PurePosixPath(name.replace("\\", "/"))
+              return not p.is_absolute() and ".." not in p.parts
+          def save(name, data):
+              global total, count
+              if not safe_name(name) or not name.endswith(".pyc"): return
+              if len(data) > MAX_TOTAL or total + len(data) > MAX_TOTAL:
+                  raise RuntimeError("Paquete supera 100 MiB")
+              rel = str(PurePosixPath(name))
+              if rel in seen: return
+              seen.add(rel)
+              out = os.path.join(target, rel)
+              os.makedirs(os.path.dirname(out), exist_ok=True)
+              with open(out, "wb") as f: f.write(data)
+              total += len(data); count += 1
+          def scan(data, label, depth=0):
+              if depth > MAX_DEPTH: return
+              bio = io.BytesIO(data)
+              if zipfile.is_zipfile(bio):
+                  with zipfile.ZipFile(bio) as z:
+                      for info in z.infolist():
+                          if info.is_dir() or not safe_name(info.filename): continue
+                          if info.file_size > MAX_TOTAL: raise RuntimeError("Entrada demasiado grande")
+                          raw = z.read(info)
+                          if info.filename.endswith(".pyc"): save(info.filename, raw)
+                          elif info.filename.lower().endswith((".zip", ".tar", ".tar.gz", ".tgz", ".b64")):
+                              scan(base64.b64decode(raw, validate=True) if info.filename.lower().endswith(".b64") else raw, info.filename, depth + 1)
+                  return
+              bio.seek(0)
+              if tarfile.is_tarfile(bio):
+                  bio.seek(0)
+                  with tarfile.open(fileobj=bio, mode="r:*") as tf:
+                      for m in tf.getmembers():
+                          if not m.isfile() or not safe_name(m.name): continue
+                          if m.size > MAX_TOTAL: raise RuntimeError("Entrada demasiado grande")
+                          f = tf.extractfile(m)
+                          if f is None: continue
+                          raw = f.read(MAX_TOTAL + 1)
+                          if m.name.endswith(".pyc"): save(m.name, raw)
+                          elif m.name.lower().endswith((".zip", ".tar", ".tar.gz", ".tgz", ".b64")):
+                              scan(base64.b64decode(raw, validate=True) if m.name.lower().endswith(".b64") else raw, m.name, depth + 1)
+                  return
+              if label.lower().endswith(".b64"):
+                  try: scan(base64.b64decode(data, validate=True), label[:-4], depth + 1)
+                  except Exception: pass
+          with open("/tmp/lumos-recovery-package", "rb") as f: scan(f.read(MAX_TOTAL + 1), "drive-package")
+          if count == 0: raise SystemExit("No se encontraron archivos .pyc; no se publica ningún contenido.")
+          print(f"Archivos .pyc extraídos: {count}; bytes: {total}")
+          PY
+
+      - name: Preparar herramientas de descompilación
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake git python3
+          sudo apt-get install -y build-essential cmake git
           git clone --depth 1 https://github.com/zrax/pycdc.git /tmp/pycdc
           cmake -S /tmp/pycdc -B /tmp/pycdc/build
           cmake --build /tmp/pycdc/build --parallel 2
 
-      - name: Recuperar y descompilar
+      - name: Descompilar bytecode
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p recovery-output/source recovery-output/disassembly recovery-output/logs
-          test -s recovery/input/pyc_bundle.tar.gz.b64
-          base64 -d recovery/input/pyc_bundle.tar.gz.b64 > /tmp/pyc_bundle.tar.gz
-          python3 - <<'PY'
-          import tarfile
-          with tarfile.open('/tmp/pyc_bundle.tar.gz', 'r:gz') as tf:
-              for member in tf.getmembers():
-                  if member.name.startswith('/') or '..' in member.name.split('/'):
-                      raise SystemExit(f"Ruta insegura en el paquete: {member.name}")
-              tf.extractall('/tmp/lumos-pyc', filter='data')
-          PY
           PYCDC="$(find /tmp/pycdc/build -type f -name pycdc -perm -111 | head -n 1)"
           PYCDAS="$(find /tmp/pycdc/build -type f -name pycdas -perm -111 | head -n 1 || true)"
-          if [[ -z "$PYCDC" ]]; then
-            echo "No se encontró pycdc tras compilar." | tee recovery-output/logs/build-error.txt
-            exit 1
-          fi
+          test -n "$PYCDC"
           while IFS= read -r -d '' file; do
             rel="${file#/tmp/lumos-pyc/}"
             stem="${rel%.pyc}"
@@ -60,21 +118,25 @@ jobs:
           {
             echo "# Informe de recuperación"
             echo
-            echo "- Entrada: bytecode Python extraído de la APK v20."
-            echo "- Runtime indicado: CPython 3.14."
+            echo "- Entrada: paquete público de Google Drive."
             echo "- Herramienta: pycdc/pycdas."
-            echo "- La salida puede ser parcial si pycdc no reconoce instrucciones de Python 3.14."
-            echo "- Se excluyeron datos de clientes, planos y otros datos privados."
-            echo
-            echo "## Archivos procesados"
-            find /tmp/lumos-pyc -type f -name '*.pyc' | sed 's#^/tmp/lumos-pyc/##' | sort
+            echo "- La salida puede ser parcial según la versión de Python."
+            echo "- Se extrajeron exclusivamente archivos .pyc."
+            echo "- Bytecode encontrado: $(find /tmp/lumos-pyc -type f -name '*.pyc' | wc -l)"
+            echo "- Fuentes generadas: $(find recovery-output/source -type f -name '*.py' | wc -l)"
           } > recovery-output/INFORME.md
 
-      - name: Publicar resultados
-        if: always()
+      - name: Publicar resultados recuperados
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_results == true }}
         uses: actions/upload-artifact@v4
         with:
           name: fichas-lumos-recuperacion
           path: recovery-output/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30
+
+      - name: Resumen sin publicar el código
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.publish_results == true) }}
+        run: |
+          echo "La descompilación terminó. El código fuente no se publicó como artifact."
+          echo "Para publicarlo, ejecuta manualmente el workflow y activa publish_results."

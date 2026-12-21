@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fichas LUMOS</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #E3E4DF; color: #1c2b36; }
+  header { background: #002747; color: #fff; padding: 16px 18px 12px; border-bottom: 6px solid #E7AA11; position: sticky; top: 0; z-index: 10; }
+  header .marca { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #E7AA11; font-weight: 700; }
+  header h1 { margin: 5px 0 2px; font-size: 22px; }
+  header p { margin: 0; font-size: 13px; color: #c9d6de; }
+  main { max-width: 720px; margin: 0 auto; padding: 12px 12px 30px; }
+  #buscador { width: 100%; font-size: 16px; padding: 12px 14px; border: 1px solid rgba(0,39,71,.25); border-radius: 10px; margin: 4px 0 12px; }
+  .pestanas { display: flex; gap: 8px; margin: 0 0 12px; }
+  .pestanas button { flex: 1; font-size: 15px; font-weight: 700; padding: 10px 8px; border-radius: 10px; border: 1px solid rgba(0,39,71,.25); background: #fff; color: #002747; cursor: pointer; }
+  .pestanas button.activa { background: #002747; color: #fff; border-color: #002747; }
+  .tarjeta { background: #fff; border: 1px solid rgba(0,39,71,.14); border-left: 6px solid #E7AA11; border-radius: 12px; padding: 14px 16px; margin: 10px 0; cursor: pointer; }
+  .tarjeta h2 { margin: 0 0 4px; font-size: 18px; color: #002747; }
+  .tarjeta p { margin: 3px 0; font-size: 14px; color: #33566E; }
+  .tarjeta .resumen { color: #1c2b36; font-weight: 600; }
+  section { background: #fff; border: 1px solid rgba(0,39,71,.14); border-left: 6px solid #E7AA11; border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+  section h2 { margin: 0 0 10px; font-size: 17px; color: #002747; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  td { padding: 7px 4px; vertical-align: top; border-bottom: 1px solid #e8ecee; }
+  td:first-child { width: 34%; color: #33566E; font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  ul { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.5; }
+  li { margin: 6px 0; }
+  .alerta { background: #FFF4D6; border: 1px solid #E7AA11; border-radius: 8px; padding: 10px 12px; font-size: 15px; line-height: 1.45; }
+  .v2 { background: #eef2f5; border: 1px dashed #7a8a96; border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.5; }
+  .pc { color: #8a6d00; font-weight: 600; }
+  a { color: #002747; font-weight: 600; }
+  #volver { display: inline-block; background: #002747; color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; padding: 10px 16px; margin: 4px 0 2px; cursor: pointer; }
+  #estado { text-align: center; color: #5b6b78; font-size: 14px; padding: 30px 10px; }
+  footer { text-align: center; font-size: 12px; color: #5b6b78; padding: 8px 0 20px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="marca">LUMOS — Respaldos Energéticos</div>
+  <h1 id="titulo">Fichas de clientes</h1>
+  <p id="subtitulo">Toca un cliente para ver su ficha</p>
+</header>
+<main id="app">
+  <div id="estado">Cargando fichas…</div>
+</main>
+<footer id="pie">LUMOS — Respaldos Energéticos · Contacto: 58010900</footer>
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var titulo = document.getElementById('titulo');
+  var subtitulo = document.getElementById('subtitulo');
+  var clientes = [];
+  var aviso = '';
+  var avisoEdicion = ''; // aviso de la última edición (v18: subida a Drive)
+  var pestana = 'curso'; // 'curso' | 'terminado' — dos pantallas (2026-11-07)
+  var driveFijo = null; // ID del archivo fijo de Drive recordado (v6)
+  var pendiente = null; // {pendiente, desde, motivo} de /api/pendiente (v19/S1); null = aún no se sabe
+
+  // Cola offline (v19/S1): refresca el estado del pendiente y, si
+  // estamos en la lista Y cambió (aparece o desaparece el banner),
+  // la vuelve a dibujar con la búsqueda actual.
+  function refrescarPendiente() {
+    return fetch('api/pendiente').then(function (r) { return r.json(); }).then(function (j) {
+      var antes = !!(pendiente && pendiente.pendiente);
+      var antesDesde = pendiente ? pendiente.desde : '';
+      var antesMotivo = pendiente ? pendiente.motivo : '';
+      pendiente = j;
+      actualizarBannerPendiente(antes, antesDesde, antesMotivo);
+    }).catch(function () {});
+  }
+  // Reintenta subir lo pendiente; al salir, el banner desaparece solo.
+  function reintentarPendiente() {
+    var antes = !!(pendiente && pendiente.pendiente);
+    var antesDesde = pendiente ? pendiente.desde : '';
+    var antesMotivo = pendiente ? pendiente.motivo : '';
+    return fetch('api/reintentar', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (j) {
+      pendiente = { pendiente: j.pendiente, desde: j.desde || '', motivo: j.motivo || '' };
+      if (j.ok && !j.pendiente) aviso = 'Cambios subidos a Drive.';
+      actualizarBannerPendiente(antes, antesDesde, antesMotivo);
+    }).catch(function () {});
+  }
+  // Banner de pendiente (v19/S1): el mismo HTML lo use lista() o la
+  // actualización en su sitio, para que el texto no se quede viejo.
+  function htmlBannerPendiente() {
+    return '<div id="avisoPendiente" style="font-size:14px;margin:0 0 10px;padding:9px 10px;background:#fff4d6;border:1px solid #e0a800;border-radius:10px;color:#5c4300;">Hay cambios sin subir a Drive desde ' + esc(pendiente.desde) + ' (' + esc(pendiente.motivo) + '). <button id="btnReintentar" type="button" style="background:#002747;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:14px;font-weight:700;cursor:pointer;">Reintentar ahora</button></div>';
+  }
+  function enlazarBannerPendiente() {
+    var btnR = document.getElementById('btnReintentar');
+    if (btnR) btnR.addEventListener('click', function () { reintentarPendiente(); });
+  }
+  // Si el banner aparece o desaparece, se redibuja la lista. Si solo
+  // cambió su fecha o motivo (v19/T6), se actualiza en su sitio: un
+  // lista() borraría #mensajeDrive (el texto del 409) y el foco del
+  // buscador. Sin buscador no hay lista ni banner que actualizar.
+  function actualizarBannerPendiente(antes, antesDesde, antesMotivo) {
+    var b = document.getElementById('buscador');
+    if (!b) return;
+    var ahora = !!(pendiente && pendiente.pendiente);
+    if (ahora !== antes) { lista(b.value); return; }
+    if (ahora && (pendiente.desde !== antesDesde || pendiente.motivo !== antesMotivo)) {
+      var banner = document.getElementById('avisoPendiente');
+      if (banner) {
+        banner.outerHTML = htmlBannerPendiente();
+        enlazarBannerPendiente();
+      }
+    }
+  }
+  window.addEventListener('online', function () {
+    if (pendiente && pendiente.pendiente) reintentarPendiente();
+  });
+  var versionInfo = null; // {version, cambios} de api/version (v16)
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function fila(k, v) { return '<tr><td>' + esc(k) + '</td><td>' + v + '</td></tr>'; }
+
+  function lista(filtro) {
+    titulo.textContent = 'Fichas de clientes';
+    subtitulo.textContent = clientes.length + (clientes.length === 1 ? ' cliente' : ' clientes') + ' · toca uno para ver su ficha';
+    var f = (filtro || '').toLowerCase();
+    var vistos = clientes.filter(function (c) {
+      var esTerm = c.estado === 'terminado';
+      if ((pestana === 'terminado') !== esTerm) return false;
+      return !f || (c.nombre + ' ' + c.direccion).toLowerCase().indexOf(f) !== -1;
+    });
+    var nCurso = clientes.filter(function (c) { return c.estado !== 'terminado'; }).length;
+    var nTerm = clientes.length - nCurso;
+    var h = '<input id="buscador" type="search" placeholder="Buscar por nombre o zona…" value="' + esc(filtro || '') + '">';
+    h += '<div class="pestanas"><button type="button" data-p="curso"' + (pestana === 'curso' ? ' class="activa"' : '') + '>En curso (' + nCurso + ')</button><button type="button" data-p="terminado"' + (pestana === 'terminado' ? ' class="activa"' : '') + '>Terminados (' + nTerm + ')</button></div>';
+    h += '<div id="fuente" style="font-size:13px;color:#5b6b78;margin:2px 0 8px;">Datos: cargando…</div>'
+      + (pendiente && pendiente.pendiente ? htmlBannerPendiente() : '')
+      + '<div style="margin:0 0 12px;"><button id="btnNuevoCliente" type="button" style="background:#E7AA11;color:#002747;border:none;border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;cursor:pointer;margin:0 6px 8px 0;">+ Nuevo cliente</button>'
+      + '<button id="btnActualizar" type="button" style="background:#fff;border:1px solid rgba(0,39,71,.25);border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;color:#002747;cursor:pointer;">Importar clientes (JSON)</button>'
+      + ' <a id="btnExportarClientes" href="exportar-clientes" style="display:inline-block;background:#fff;border:1px solid rgba(0,39,71,.25);border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;color:#002747;text-decoration:none;margin-top:6px;">Exportar clientes (JSON)</a>'
+      + ' <button id="btnActualizarApp" type="button" style="background:#002747;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;cursor:pointer;">Actualizar app</button>'
+      + '<input id="archivo" type="file" accept=".json,application/json" style="position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0;">'
+      + ' <button id="restablecer" style="background:none;border:none;color:#5b6b78;font-size:14px;text-decoration:underline;cursor:pointer;">Restablecer datos incluidos</button>'
+      + '<div id="mensaje" style="font-size:14px;margin-top:6px;">' + esc(aviso) + '</div></div>'
+      + '<div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(0,39,71,.14);">'
+      + '<div style="font-size:14px;font-weight:700;color:#002747;margin-bottom:6px;">Actualizar desde Google Drive</div>'
+      + '<input id="enlaceDrive" type="text" placeholder="Pega el enlace de Drive o el ID del archivo" style="width:100%;box-sizing:border-box;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;">'
+      + '<div style="margin-top:6px;"><button id="btnDrive" type="button" style="background:#002747;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;cursor:pointer;">Descargar de Drive</button>'
+      + ' <label style="font-size:14px;color:#33566E;"><input id="recordarDrive" type="checkbox"> Recordar como archivo fijo</label></div>'
+      + (driveFijo ? '<div style="margin-top:6px;"><button id="btnDriveFijo" type="button" style="background:#fff;border:1px solid rgba(0,39,71,.25);border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;color:#002747;cursor:pointer;">Actualizar desde el archivo fijo</button>'
+      + ' <button id="olvidarDrive" type="button" style="background:none;border:none;color:#5b6b78;font-size:14px;text-decoration:underline;cursor:pointer;">Olvidar</button></div>' : '')
+      + '<div style="margin-top:8px;"><div style="font-size:14px;font-weight:700;color:#002747;margin-bottom:6px;">Subir cambios a Drive</div>'
+      + '<div style="font-size:13px;color:#5b6b78;margin-bottom:6px;">Para que lo que edites se guarde también en Drive, pega la URL del script y su clave (se configuran una sola vez).</div>'
+      + '<input id="enlaceScript" type="text" placeholder="URL del script de Apps Script" style="width:100%;box-sizing:border-box;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;">'
+      + '<input id="claveScript" type="password" placeholder="Clave" style="width:100%;box-sizing:border-box;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;margin-top:6px;">'
+      + '<input id="driveFileId" type="text" placeholder="ID del archivo en Drive (o su enlace)" style="width:100%;box-sizing:border-box;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;margin-top:6px;">'
+      + '<div style="margin-top:6px;"><button id="btnDriveConfig" type="button" style="background:#002747;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;cursor:pointer;">Guardar configuración</button></div></div>'
+      + '<div id="mensajeDrive" style="font-size:14px;margin-top:6px;"></div>'
+      + '<progress id="progresoDrive" max="100" value="0" style="display:none;width:100%;height:10px;margin-top:6px;"></progress>'
+      + '<div id="textoProgresoDrive" style="font-size:13px;color:#5b6b78;margin-top:2px;"></div></div>'
+      + '<div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(0,39,71,.14);">'
+      + '<div style="font-size:14px;font-weight:700;color:#002747;margin-bottom:6px;">Copia de seguridad (fotos y planos)</div>'
+      + '<div style="font-size:13px;color:#5b6b78;margin-bottom:6px;">La base de clientes se importa/exporta por separado en JSON. Este ZIP guarda fotos, planos y sus asociaciones; importa primero el JSON y después carga este ZIP. La copia sustituye las fotos y planos actuales.</div>'
+      + '<div style="margin-top:6px;"><a id="btnRespaldo" href="respaldo" style="display:inline-block;background:#002747;color:#fff;text-decoration:none;border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;">Guardar copia</a>'
+      + ' <button id="btnRestaurar" type="button" style="background:#fff;border:1px solid rgba(0,39,71,.25);border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;color:#002747;cursor:pointer;">Cargar copia</button>'
+      + '<input id="archivoRespaldo" type="file" accept=".zip,application/zip" style="position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0;">'
+      + '<div id="mensajeRespaldo" style="font-size:14px;margin-top:6px;"></div></div>'
+      + '<div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(0,39,71,.14);">'
+      + '<button id="btnAcerca" type="button" style="background:none;border:none;color:#33566E;font-size:14px;text-decoration:underline;cursor:pointer;">Acerca de esta app' + (versionInfo ? ' · v' + esc(versionInfo.version) : '') + '</button></div>';
+    aviso = '';
+    if (!vistos.length) {
+      h += '<div id="estado">' + (f ? 'Sin resultados para «' + esc(filtro || '') + '».' : (pestana === 'terminado' ? 'Sin clientes terminados.' : 'Sin clientes en curso.')) + '</div>';
+    }
+    vistos.forEach(function (c) {
+      h += '<div class="tarjeta" data-id="' + esc(c.id) + '"><h2>' + esc(c.nombre) + '</h2>'
+        + '<p>' + esc(c.direccion) + '</p>'
+        + '<p class="resumen">' + esc(c.resumen) + ((c.fotos || []).length ? ' · 📷 ' + (c.fotos || []).length : '') + ((c.planos || []).length ? ' · 📐 ' + (c.planos || []).length : '') + '</p></div>';
+    });
+    app.innerHTML = h;
+    var b = document.getElementById('buscador');
+    b.addEventListener('input', function () { lista(b.value); var n = document.getElementById('buscador'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+    document.getElementById('btnNuevoCliente').addEventListener('click', mostrarNuevoCliente);
+    Array.prototype.forEach.call(app.querySelectorAll('.pestanas button'), function (btn) {
+      btn.addEventListener('click', function () { pestana = btn.getAttribute('data-p'); lista(''); });
+    });
+    fetch('api/estado').then(function (r) { return r.json(); }).then(function (e) {
+      var f = document.getElementById('fuente');
+      if (f) f.textContent = 'Datos: ' + (e.fuente === 'actualizado' ? 'actualizados el ' + e.actualizado : 'incluidos en la app') + ' · ' + e.clientes + (e.clientes === 1 ? ' cliente' : ' clientes');
+    }).catch(function () {});
+    var arch = document.getElementById('archivo');
+    var msg = document.getElementById('mensaje');
+    function recargar() {
+      fetch('clientes.json?t=' + Date.now()).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (d) {
+        clientes = d.clientes || [];
+        lista('');
+      }).catch(function (e) {
+        msg.textContent = 'Datos guardados, pero no se pudo recargar la lista (' + e.message + '). Cierra y vuelve a abrir la app.';
+      });
+    }
+    document.getElementById('btnActualizar').addEventListener('click', function () { arch.click(); });
+    document.getElementById('btnActualizarApp').addEventListener('click', function () { actualizarApp(); });
+    arch.addEventListener('change', function () {
+      var file = arch.files[0];
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) { msg.textContent = 'El JSON supera el límite de 5 MB.'; arch.value = ''; return; }
+      var lector = new FileReader();
+      lector.onload = function () {
+        var datos;
+        try { datos = JSON.parse(lector.result); }
+        catch (e) { msg.textContent = 'El archivo no contiene JSON válido.'; arch.value = ''; return; }
+        if (!datos || !Array.isArray(datos.clientes)) { msg.textContent = 'El JSON debe contener una lista «clientes».'; arch.value = ''; return; }
+        fetch('api/pendiente').then(function (r) { return r.json(); }).then(function (p) {
+          if (p.pendiente) throw new Error('Hay cambios locales pendientes de sincronizar. Súbelos a Drive antes de importar.');
+          var confirmar = false;
+          if (clientes.length) {
+            confirmar = window.confirm('La importación reemplazará los ' + clientes.length + ' clientes actuales por ' + datos.clientes.length + ' clientes del archivo. Se conservarán los IDs. ¿Continuar?');
+            if (!confirmar) return;
+          }
+          msg.textContent = 'Validando e importando ' + datos.clientes.length + ' clientes…';
+          return fetch('importar-clientes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Confirmar-Reemplazo': confirmar ? 'true' : 'false' }, body: lector.result }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+            if (res.ok) { aviso = 'Importación completada: ' + res.j.clientes + (res.j.clientes === 1 ? ' cliente.' : ' clientes.') + ' Los IDs se conservaron.'; recargar(); }
+            else { msg.textContent = 'No se pudo importar: ' + (res.j.error || 'error'); }
+          });
+        }).catch(function (e) { msg.textContent = 'No se pudo importar: ' + e.message; }).then(function () { arch.value = ''; });
+      };
+      lector.readAsText(file);
+    });
+    document.getElementById('restablecer').addEventListener('click', function () {
+      fetch('restablecer', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (j) {
+        aviso = j.ok ? 'Datos incluidos restaurados.' : 'Error: ' + (j.error || '');
+        recargar();
+      }).catch(function (e) { msg.textContent = 'Error: ' + e.message; });
+    });
+    enlazarBannerPendiente();
+    // Barra de progreso (v16): sondea /api/progreso mientras el
+    // servidor descarga de Drive y mueve la barra. Se detiene cuando
+    // el servidor marca hecho.
+    function sondearProgreso(barraId, textoId) {
+      var barra = document.getElementById(barraId);
+      var texto = document.getElementById(textoId);
+      if (!barra) return;
+      barra.style.display = 'block';
+      barra.removeAttribute('value');
+      if (texto) texto.textContent = 'Descargando de Drive…';
+      var timer = setInterval(function () {
+        fetch('api/progreso').then(function (r) { return r.json(); }).then(function (p) {
+          if (p.total) {
+            barra.max = p.total;
+            barra.value = p.recibidos;
+            if (texto) texto.textContent = (p.etiqueta || 'Descargando…') + ' ' + Math.round(p.recibidos / 1024) + ' KB de ' + Math.round(p.total / 1024) + ' KB';
+          } else if (texto) {
+            texto.textContent = (p.etiqueta || 'Descargando…') + ' ' + Math.round(p.recibidos / 1024) + ' KB';
+          }
+          if (p.hecho) {
+            clearInterval(timer);
+            setTimeout(function () { barra.style.display = 'none'; if (texto) texto.textContent = ''; }, 800);
+          }
+        }).catch(function () { clearInterval(timer); });
+      }, 300);
+    }
+    function actualizarDrive(fid) {
+      var msgD = document.getElementById('mensajeDrive');
+      var cuerpo = {};
+      if (fid) { cuerpo.file_id = fid; }
+      else {
+        var enlace = document.getElementById('enlaceDrive').value.trim();
+        if (!enlace) { msgD.textContent = 'Pega primero el enlace de Drive.'; return; }
+        cuerpo.url = enlace;
+        var rec = document.getElementById('recordarDrive');
+        if (rec && rec.checked) cuerpo.recordar = true;
+      }
+      msgD.textContent = 'Descargando de Drive…';
+      sondearProgreso('progresoDrive', 'textoProgresoDrive');
+      fetch('actualizar-drive', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+        if (res.ok) {
+          aviso = 'Datos actualizados desde Drive: ' + res.j.clientes + (res.j.clientes === 1 ? ' cliente.' : ' clientes.');
+          if (cuerpo.recordar) { fetch('api/drive').then(function (r) { return r.json(); }).then(function (d) { driveFijo = d.file_id || null; }); }
+          recargar();
+        } else {
+          msgD.textContent = 'No se pudo actualizar desde Drive: ' + (res.j.error || 'error');
+          // v19/S2: el 409 deja el pendiente en pie; asegurar que el
+          // banner esté visible (por si el estado local estaba viejo).
+          if (res.j.pendiente) refrescarPendiente().then(function () {
+            var m = document.getElementById('mensajeDrive');
+            if (m && !m.textContent) m.textContent = 'No se pudo actualizar desde Drive: ' + (res.j.error || 'error');
+          });
+        }
+      }).catch(function (e) { msgD.textContent = 'No se pudo actualizar desde Drive: ' + e.message; });
+    }
+    // Botón Actualizar (v19/S3): comprueba el manifiesto; si hay app
+    // nueva, la descarga y abre el instalador (puente lumos://instalar;
+    // en PC la navegación no hace nada y queda el enlace de descarga).
+    // Sin app nueva, refresca los datos si hay archivo fijo.
+    function actualizarApp() {
+      var msg = document.getElementById('mensaje');
+      if (!msg) return;
+      msg.textContent = 'Comprobando si hay versión nueva…';
+      fetch('api/version-remota').then(function (r) { return r.json(); }).then(function (v) {
+        if (!v.ok) { msg.textContent = 'No se pudo comprobar: ' + (v.error || 'error'); return; }
+        if (!v.hay_nueva) {
+          if (driveFijo) {
+            aviso = 'Ya tienes la última versión (v' + v.actual + ').';
+            actualizarDrive(driveFijo);
+          } else {
+            msg.textContent = 'Ya tienes la última versión (v' + v.actual + ').';
+          }
+          return;
+        }
+        msg.textContent = 'Descargando la versión ' + v.remota + '…';
+        fetch('api/actualizar-app', { method: 'POST' }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+          if (!res.ok || !res.j.ok) {
+            if (res.j && res.j.pendiente) {
+              msg.textContent = 'Hay cambios sin subir a Drive: súbelos primero con «Reintentar ahora».';
+              refrescarPendiente();
+            } else {
+              msg.textContent = 'No se pudo descargar la versión nueva: ' + ((res.j && res.j.error) || 'error');
+            }
+            return;
+          }
+          if (!res.j.hay_nueva) { msg.textContent = 'Ya tienes la última versión (v' + v.actual + ').'; return; }
+          var nombre = res.j.apk;
+          window.location.href = 'lumos://instalar?archivo=' + encodeURIComponent(nombre);
+          msg.innerHTML = 'Versión ' + esc(res.j.version) + ' lista. Si no se abre el instalador, <a href="api/descargar-apk?archivo=' + encodeURIComponent(nombre) + '">descarga la APK aquí</a>.';
+        }).catch(function (e) { msg.textContent = 'No se pudo descargar la versión nueva: ' + e.message; });
+      }).catch(function (e) { msg.textContent = 'No se pudo comprobar: ' + e.message; });
+    }
+    document.getElementById('btnDrive').addEventListener('click', function () { actualizarDrive(null); });
+    var btnFijo = document.getElementById('btnDriveFijo');
+    if (btnFijo) btnFijo.addEventListener('click', function () { actualizarDrive(driveFijo); });
+    var btnOlv = document.getElementById('olvidarDrive');
+    if (btnOlv) btnOlv.addEventListener('click', function () {
+      fetch('olvidar-drive', { method: 'POST' }).then(function () { driveFijo = null; lista(''); });
+    });
+    // Config del relay de subida a Drive (v18): URL del script y clave;
+    // se guardan una sola vez. La clave no se devuelve al rellenar.
+    fetch('api/drive-config').then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (d) {
+      var e = document.getElementById('enlaceScript');
+      if (e && d.url_script) e.value = d.url_script;
+      var k = document.getElementById('claveScript');
+      if (k && d.tiene_clave) k.placeholder = 'Clave guardada (déjala vacía para no cambiarla)';
+      var fid = document.getElementById('driveFileId');
+      if (fid && d.file_id) fid.value = d.file_id;
+    });
+    document.getElementById('btnDriveConfig').addEventListener('click', function () {
+      var msgD = document.getElementById('mensajeDrive');
+      var cuerpo = {
+        url_script: document.getElementById('enlaceScript').value.trim(),
+        clave: document.getElementById('claveScript').value.trim(),
+        file_id: document.getElementById('driveFileId').value.trim()
+      };
+      msgD.textContent = 'Guardando configuración…';
+      fetch('api/drive-config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+        if (res.ok && res.j.ok) { msgD.textContent = 'Configuración guardada.'; }
+        else { msgD.textContent = 'No se pudo guardar: ' + ((res.j && res.j.error) || 'error'); }
+      }).catch(function (e) { msgD.textContent = 'No se pudo guardar: ' + e.message; });
+    });
+    // Copia de seguridad (v14): guardar descarga el ZIP (en Android el
+    // DownloadListener abre el selector del sistema); cargar lo sube tal
+    // cual con el selector de archivos y restaura fotos, planos y meta.
+    document.getElementById('btnRestaurar').addEventListener('click', function () { document.getElementById('archivoRespaldo').click(); });
+    document.getElementById('archivoRespaldo').addEventListener('change', function () {
+      var file = document.getElementById('archivoRespaldo').files[0];
+      var msgR = document.getElementById('mensajeRespaldo');
+      if (!file) return;
+      msgR.textContent = 'Cargando copia… (sustituye las fotos y planos actuales)';
+      fetch('restaurar-respaldo', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+        if (res.ok) { aviso = 'Copia cargada: ' + res.j.fotos + (res.j.fotos === 1 ? ' foto, ' : ' fotos, ') + res.j.planos + (res.j.planos === 1 ? ' plano, ' : ' planos, ') + res.j.clientes + (res.j.clientes === 1 ? ' cliente.' : ' clientes.'); recargar(); }
+        else { msgR.textContent = 'No se pudo cargar la copia: ' + (res.j.error || 'error'); }
+      }).catch(function (e) { msgR.textContent = 'No se pudo cargar la copia: ' + e.message; });
+    });
+    document.getElementById('btnAcerca').addEventListener('click', function () { acerca(); });
+    Array.prototype.forEach.call(app.querySelectorAll('.tarjeta'), function (el) {
+      el.addEventListener('click', function () { ficha(el.getAttribute('data-id')); });
+    });
+  }
+
+  // Acerca de (v16): versión actual y cambios de cada versión.
+  function acerca() {
+    titulo.textContent = 'Acerca de esta app';
+    subtitulo.textContent = 'Fichas LUMOS';
+    var h = '<button id="volver">← Volver a clientes</button>';
+    h += '<section><h2>Versión</h2><p style="font-size:16px;">Fichas LUMOS <strong>v' + esc(versionInfo ? versionInfo.version : '?') + '</strong></p>'
+      + '<p style="font-size:14px;color:#33566E;">LUMOS — Respaldos Energéticos · Contacto: 58010900</p></section>';
+    h += '<section><h2>Cambios por versión</h2>';
+    (versionInfo ? versionInfo.cambios : []).forEach(function (v) {
+      h += '<h3 style="margin:12px 0 4px;font-size:15px;color:#002747;">v' + esc(v.version) + ' · ' + esc(v.fecha) + '</h3><ul>'
+        + v.cambios.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>';
+    });
+    h += '</section>';
+    app.innerHTML = h;
+    document.getElementById('volver').addEventListener('click', function () { lista(''); window.scrollTo(0, 0); });
+    window.scrollTo(0, 0);
+  }
+
+  function mostrarNuevoCliente() {
+    titulo.textContent = 'Nuevo cliente';
+    subtitulo.textContent = 'Crear una ficha sin modificar las existentes';
+    app.innerHTML = '<button id="volver">← Volver a clientes</button>'
+      + '<section><h2>Datos iniciales</h2>'
+      + '<label style="display:block;font-size:14px;font-weight:700;color:#33566E;margin:10px 0 4px;">Nombre *<input id="nuevoNombre" type="text" maxlength="160" autocomplete="name" required style="display:block;width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid rgba(0,39,71,.25);border-radius:10px;margin-top:4px;"></label>'
+      + '<label style="display:block;font-size:14px;font-weight:700;color:#33566E;margin:10px 0 4px;">Contacto / teléfono<input id="nuevoContacto" type="text" maxlength="160" style="display:block;width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid rgba(0,39,71,.25);border-radius:10px;margin-top:4px;"></label>'
+      + '<label style="display:block;font-size:14px;font-weight:700;color:#33566E;margin:10px 0 4px;">Dirección / zona<input id="nuevoDireccion" type="text" maxlength="240" style="display:block;width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid rgba(0,39,71,.25);border-radius:10px;margin-top:4px;"></label>'
+      + '<label style="display:block;font-size:14px;font-weight:700;color:#33566E;margin:10px 0 4px;">Canal de contacto<input id="nuevoCanal" type="text" maxlength="80" placeholder="Teléfono, WhatsApp…" style="display:block;width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid rgba(0,39,71,.25);border-radius:10px;margin-top:4px;"></label>'
+      + '<label style="display:block;font-size:14px;font-weight:700;color:#33566E;margin:10px 0 4px;">Resumen inicial<textarea id="nuevoResumen" rows="3" maxlength="2000" style="display:block;width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid rgba(0,39,71,.25);border-radius:10px;margin-top:4px;"></textarea></label>'
+      + '<div style="margin-top:14px;"><button id="btnCrearCliente" type="button" style="background:#002747;color:#fff;border:none;border-radius:10px;padding:10px 16px;font-size:15px;font-weight:700;cursor:pointer;">Crear ficha</button> '
+      + '<button id="btnCancelarNuevo" type="button" style="background:#fff;border:1px solid rgba(0,39,71,.25);border-radius:10px;padding:10px 16px;font-size:15px;font-weight:700;color:#002747;cursor:pointer;">Cancelar</button>'
+      + '<div id="mensajeNuevoCliente" role="status" aria-live="polite" style="font-size:14px;margin-top:8px;"></div></div></section>';
+    document.getElementById('volver').addEventListener('click', function () { lista(''); });
+    document.getElementById('btnCancelarNuevo').addEventListener('click', function () { lista(''); });
+    document.getElementById('btnCrearCliente').addEventListener('click', crearClienteUI);
+    document.getElementById('nuevoNombre').focus();
+    window.scrollTo(0, 0);
+  }
+
+  function crearClienteUI() {
+    var nombre = document.getElementById('nuevoNombre').value.trim();
+    var msg = document.getElementById('mensajeNuevoCliente');
+    var btn = document.getElementById('btnCrearCliente');
+    if (!nombre) { msg.textContent = 'Escribe el nombre del cliente.'; document.getElementById('nuevoNombre').focus(); return; }
+    var datos = {
+      nombre: nombre,
+      contacto: document.getElementById('nuevoContacto').value.trim(),
+      direccion: document.getElementById('nuevoDireccion').value.trim(),
+      canal: document.getElementById('nuevoCanal').value.trim(),
+      resumen: document.getElementById('nuevoResumen').value.trim()
+    };
+    btn.disabled = true;
+    btn.textContent = 'Guardando…';
+    msg.textContent = 'Creando ficha…';
+    fetch('clientes/nuevo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.j.ok || !res.j.cliente) {
+          btn.disabled = false; btn.textContent = 'Crear ficha';
+          msg.textContent = 'No se pudo crear: ' + ((res.j && res.j.error) || 'error');
+          return;
+        }
+        clientes.push(res.j.cliente);
+        avisoEdicion = res.j.drive === false
+          ? 'Cliente guardado en el teléfono; pendiente de sincronizar con Drive: ' + (res.j.drive_error || 'sin conexión')
+          : 'Cliente creado y sincronizado con Drive.';
+        refrescarPendiente();
+        ficha(res.j.cliente.id);
+      })
+      .catch(function (e) {
+        btn.disabled = false; btn.textContent = 'Crear ficha';
+        msg.textContent = 'No se pudo crear: ' + e.message;
+      });
+  }
+
+  function ficha(id) {
+    var c = null;
+    clientes.forEach(function (x) { if (x.id === id) c = x; });
+    if (!c) { lista(''); return; }
+    titulo.textContent = c.nombre;
+    subtitulo.textContent = 'Ficha de cliente';
+    var h = '<button id="volver">← Volver a clientes</button>'
+      + ' <button id="btnEditar" type="button" style="background:#fff;border:1px solid rgba(0,39,71,.25);border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;color:#002747;cursor:pointer;">Editar</button>'
+      + ' <button id="btnEstudio" type="button" style="background:#fff;border:1px solid rgba(0,39,71,.25);border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;color:#002747;cursor:pointer;">Estudio energético</button>';
+    if (avisoEdicion) { h += '<div style="font-size:14px;margin-top:10px;color:#8a5a00;">' + esc(avisoEdicion) + '</div>'; avisoEdicion = ''; }
+    h += '<section><h2>Datos</h2><table>'
+      + fila('Nombre', esc(c.nombre))
+      + fila('Estado', esc(c.estado === 'terminado' ? 'Terminado (trabajo y pago)' : 'En curso'))
+      + fila('Contacto', esc(c.contacto) + ' (' + esc(c.canal) + ')')
+      + fila('Dirección', esc(c.direccion))
+      + fila('Primer contacto', esc(c.primer_contacto))
+      + fila('Circuito eléctrico', '<span class="pc">' + esc(c.circuito) + '</span>')
+      + '</table></section>';
+    h += '<section><h2>Instalado</h2><table>'
+      + c.instalado.map(function (p) { return fila(p[0], esc(p[1])); }).join('')
+      + '</table>';
+    if (c.alerta) h += '<div class="alerta" style="margin-top:10px">' + esc(c.alerta) + '</div>';
+    h += '</section>';
+    h += '<section><h2>Fotos del trabajo</h2>';
+    var fotos = c.fotos || [];
+    if (fotos.length) {
+      h += '<div style="display:flex;flex-wrap:wrap;gap:8px;">';
+      fotos.forEach(function (f) {
+        h += '<div style="position:relative;"><img src="fotos/' + esc(c.id) + '/' + esc(f) + '" data-foto="' + esc(f) + '" style="width:100px;height:100px;object-fit:cover;border-radius:8px;cursor:pointer;">'
+          + '<button type="button" data-quitar="' + esc(f) + '" style="position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:22px;height:22px;font-size:13px;line-height:1;cursor:pointer;">×</button></div>';
+      });
+      h += '</div>';
+    } else {
+      h += '<div class="v2">Sin fotos todavía.</div>';
+    }
+    h += '<div style="margin-top:10px;"><button id="btnFotos" type="button" style="background:#002747;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;cursor:pointer;">Añadir fotos</button>'
+      + '<input id="inputFotos" type="file" accept="image/*" multiple style="position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0;">'
+      + '<div id="mensajeFotos" style="font-size:14px;margin-top:6px;"></div></div>';
+    h += '<div id="visor" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:10;align-items:center;justify-content:center;" onclick="this.style.display=\'none\'"><img id="visorImg" style="max-width:96%;max-height:96%;border-radius:8px;"></div>';
+    h += '</section>';
+    // Planos (v13): imágenes de láminas, con su título y tipo; cada uno se
+    // comparte por separado con el mismo puente que las fotos.
+    h += '<section><h2>Planos</h2>';
+    var planos = c.planos || [];
+    if (planos.length) {
+      h += '<div style="display:flex;flex-wrap:wrap;gap:8px;">';
+      planos.forEach(function (p) {
+        var tipoTxt = p.tipo === 'electrico' ? 'Eléctrico' : p.tipo === 'montaje' ? 'Montaje' : 'Otro';
+        var textoPlano = 'LUMOS — Respaldos Energéticos\n\nPlano ' + p.titulo + ' de ' + c.nombre + ' (' + c.direccion + ').\n\nContacto: 58010900';
+        h += '<div style="position:relative;width:100px;"><img src="planos/' + esc(c.id) + '/' + esc(p.archivo) + '" data-plano="' + esc(p.archivo) + '" style="width:100px;height:100px;object-fit:cover;border-radius:8px;cursor:pointer;">'
+          + '<div style="font-size:12px;color:#33566E;margin-top:2px;">' + esc(p.titulo) + ' · ' + tipoTxt + '</div>'
+          + '<div><a href="' + esc('lumos://compartir-plano/' + encodeURIComponent(c.id) + '/' + encodeURIComponent(p.archivo) + '?texto=' + encodeURIComponent(textoPlano)) + '" style="font-size:13px;">Compartir</a></div>'
+          + (p.incluido ? '' : '<button type="button" data-quitar-plano="' + esc(p.archivo) + '" style="position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:22px;height:22px;font-size:13px;line-height:1;cursor:pointer;">×</button>')
+          + '</div>';
+      });
+      h += '</div>';
+    } else {
+      h += '<div class="v2">Sin planos todavía.</div>';
+    }
+    h += '<div style="margin-top:10px;"><button id="btnPlanos" type="button" style="background:#002747;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;cursor:pointer;">Añadir plano</button>'
+      + ' <select id="tipoPlano" style="padding:9px 8px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;"><option value="electrico">Eléctrico</option><option value="montaje">Montaje</option><option value="otro">Otro</option></select>'
+      + ' <input id="tituloPlano" type="text" placeholder="Título (opcional)" style="padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;width:150px;">'
+      + '<input id="inputPlanos" type="file" accept="image/*" multiple style="position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0;">'
+      + '<div id="mensajePlanos" style="font-size:14px;margin-top:6px;"></div></div>';
+    h += '</section>';
+    var resumenInst = c.instalado.map(function (p) { return p[1]; }).join(' · ');
+    var textoDef = 'LUMOS — Respaldos Energéticos\n\nTrabajo de respaldo eléctrico para ' + c.nombre + ' (' + c.direccion + '): ' + resumenInst + '.\n\nContacto: 58010900';
+    h += '<section><h2>Compartir como muestra</h2>'
+      + '<textarea id="textoCompartir" rows="5" style="width:100%;box-sizing:border-box;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;">' + esc(textoDef) + '</textarea>'
+      + '<div style="margin-top:8px;"><a id="btnCompartir" href="' + esc('lumos://compartir/' + encodeURIComponent(c.id) + '?texto=' + encodeURIComponent(textoDef)) + '" style="display:inline-block;background:#25D366;color:#fff;text-decoration:none;border-radius:10px;padding:10px 16px;font-size:15px;font-weight:700;">Compartir por WhatsApp</a></div>'
+      + '<div style="font-size:13px;color:#5b6b78;margin-top:6px;">Se comparte el texto con las fotos del trabajo por el menú del sistema. Sin fotos, solo va el texto. Puedes editar el texto antes de compartir.</div>'
+      + '</section>';
+    h += '<section><h2>Trabajos y pagos</h2><ul>'
+      + c.trabajos.map(function (t) { return '<li>' + esc(textoDeLinea(t)) + '</li>'; }).join('') + '</ul></section>';
+    h += '<section><h2>Planos y documentos</h2><ul>'
+      + c.documentos.map(function (d) { return '<li><a href="' + esc(d[1]) + '">' + esc(d[0]) + '</a></li>'; }).join('') + '</ul></section>';
+    h += '<section><h2>Pendientes</h2><ul>'
+      + c.pendientes.map(function (t) { return '<li>' + esc(textoDeLinea(t)) + '</li>'; }).join('') + '</ul></section>';
+    app.innerHTML = h;
+    document.getElementById('volver').addEventListener('click', function () { lista(''); window.scrollTo(0, 0); });
+    document.getElementById('btnEditar').addEventListener('click', function () { editarFicha(id); });
+    document.getElementById('btnEstudio').addEventListener('click', function () { estudio(id); });
+    document.getElementById('btnFotos').addEventListener('click', function () { document.getElementById('inputFotos').click(); });
+    document.getElementById('textoCompartir').addEventListener('input', function () {
+      var t = document.getElementById('textoCompartir');
+      document.getElementById('btnCompartir').setAttribute('href', 'lumos://compartir/' + encodeURIComponent(id) + '?texto=' + encodeURIComponent(t.value));
+    });
+    document.getElementById('inputFotos').addEventListener('change', function () { subirFotos(id); });
+    document.getElementById('btnPlanos').addEventListener('click', function () { document.getElementById('inputPlanos').click(); });
+    document.getElementById('inputPlanos').addEventListener('change', function () { subirPlanos(id); });
+    Array.prototype.forEach.call(app.querySelectorAll('[data-quitar-plano]'), function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        fetch('planos/' + encodeURIComponent(id) + '/quitar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ archivo: btn.getAttribute('data-quitar-plano') }) }).then(function (r) { return r.json(); }).then(function (j) {
+          if (j.ok) recargarFicha(id);
+          else { var m = document.getElementById('mensajePlanos'); if (m) m.textContent = 'No se pudo quitar el plano: ' + (j.error || 'error'); }
+        });
+      });
+    });
+    Array.prototype.forEach.call(app.querySelectorAll('[data-plano]'), function (img) {
+      img.addEventListener('click', function () {
+        document.getElementById('visorImg').src = img.getAttribute('src');
+        document.getElementById('visor').style.display = 'flex';
+      });
+    });
+    window.scrollTo(0, 0);
+  }
+
+  // Estudio energético (v20): estima lo que consume la casa de un
+  // cliente y dimensiona la batería y el inversor. Mismos valores
+  // que el módulo estudio.py del servidor (tabla tarifaria de 18
+  // tramos y 47 equipos de la spec actualizada 03/12); los cálculos
+  // se hacen en vivo al cambiar cualquier valor y se guardan en la
+  // ficha con el mismo endpoint de edición de la v18. Cada equipo
+  // lleva dos checkboxes: «uso simultáneo» y «Con respaldo». Los
+  // resultados se muestran en DOS ESCENARIOS completos: CASO IDEAL
+  // (todos los equipos, sin importar el respaldo) y CASO CON
+  // RESPALDO (solo los equipos con respaldo, el caso real).
+  var TARIFA_ESTUDIO = [[100, 0.33], [150, 1.07], [200, 1.43], [250, 2.46], [300, 3.00], [350, 4.00], [400, 5.00], [450, 6.00], [500, 7.00], [600, 9.20], [700, 9.45], [1000, 9.85], [1800, 10.80], [2600, 11.80], [3400, 12.90], [4200, 13.95], [5000, 15.00], [Infinity, 20.00]];
+  var EQUIPOS_ESTUDIO = [['Refrigerador', 150], ['Nevera', 190], ['Freezer / congelador', 150], ['Ventilador', 50], ['Ventilador de pie', 90], ['Ventilador de techo', 60], ['Split 1 T', 1160], ['Split 1.5 T', 1680], ['Split 2 T', 2280], ['Aire acondicionado 1 T', 1200], ['Aire acondicionado 1.5 T', 1800], ['Aire acondicionado 2 T', 2450], ['TV LED', 60], ['Televisor', 75], ['Laptop', 80], ['PC', 400], ['Cargador de teléfono', 10], ['Modem', 6], ['Cajita TV Digital', 8], ['Lavadora', 300], ['Olla Arrocera', 700], ['Olla Eléctrica', 1000], ['Olla de presión eléctrica', 800], ['Licuadora', 400], ['Trituradora', 200], ['Cafetera', 550], ['Microwave (microondas)', 600], ['Tostadora', 800], ['Sandwichera', 925], ['Freidora de aire', 1400], ['Cocina de inducción', 1000], ['Hornilla Eléctrica', 700], ['Plancha Eléctrica', 1000], ['Secador de pelo', 1600], ['Bomba de agua', 400], ['Calentador de Agua', 1000], ['Calentador de Agua Ocean', 1350], ['Ducha Eléctrica', 5000], ['Lámpara LED', 9], ['Lámpara De 20', 20], ['Lámpara De 40', 40], ['Bombillo Ahorrador', 18], ['Equipo De Música', 120], ['Radio', 15], ['PlayStation', 130], ['Xbox One', 130], ['Máquina de Cocer', 90]];
+  function fmtNum(n, dec) {
+    if (!isFinite(n)) return '0';
+    return Number(n).toFixed(dec == null ? 1 : dec).replace('.', ',');
+  }
+  function dineroAKwh(monto) {
+    if (!isFinite(monto) || monto <= 0) return 0;
+    var kwh = 0, anterior = 0, restante = monto, i, hasta, precio, ancho, costo;
+    for (i = 0; i < TARIFA_ESTUDIO.length; i++) {
+      hasta = TARIFA_ESTUDIO[i][0]; precio = TARIFA_ESTUDIO[i][1];
+      ancho = hasta - anterior; costo = ancho * precio;
+      if (restante >= costo) { kwh += ancho; restante -= costo; }
+      else { kwh += restante / precio; restante = 0; break; }
+      anterior = hasta;
+    }
+    return kwh;
+  }
+  function wPorDefecto(nombre) {
+    var i;
+    for (i = 0; i < EQUIPOS_ESTUDIO.length; i++) {
+      if (EQUIPOS_ESTUDIO[i][0] === nombre) return EQUIPOS_ESTUDIO[i][1];
+    }
+    return null;
+  }
+  function opcionesHoras(sel) {
+    var h = '', v;
+    for (v = 0; v <= 24; v += 0.5) {
+      h += '<option value="' + v + '"' + (sel === v ? ' selected' : '') + '>' + fmtNum(v, v % 1 ? 1 : 0) + ' h</option>';
+    }
+    if (sel != null && sel % 0.5 !== 0 && sel >= 0 && sel <= 24) {
+      h += '<option value="' + sel + '" selected>' + fmtNum(sel, 1) + ' h</option>';
+    }
+    return h;
+  }
+  function filaEquipo(e) {
+    var h = '<div class="fila-equipo" style="border:1px solid rgba(0,39,71,.14);border-radius:10px;padding:10px;margin:8px 0;">';
+    h += '<select class="est-equipo" style="width:100%;box-sizing:border-box;padding:9px 8px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;">';
+    var enLista = false, i;
+    for (i = 0; i < EQUIPOS_ESTUDIO.length; i++) {
+      if (EQUIPOS_ESTUDIO[i][0] === e.nombre) enLista = true;
+      h += '<option value="' + esc(EQUIPOS_ESTUDIO[i][0]) + '"' + (EQUIPOS_ESTUDIO[i][0] === e.nombre ? ' selected' : '') + '>' + esc(EQUIPOS_ESTUDIO[i][0]) + ' (' + EQUIPOS_ESTUDIO[i][1] + ' W)</option>';
+    }
+    if (!enLista && e.nombre) {
+      h += '<option value="' + esc(e.nombre) + '" selected>' + esc(e.nombre) + '</option>';
+    }
+    h += '</select>';
+    h += '<div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap;">'
+      + '<label style="font-size:14px;">W <input class="est-w" type="number" min="1" step="any" value="' + esc(e.w) + '" style="width:90px;padding:9px 8px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;"></label>'
+      + '<label style="font-size:14px;">Horas <select class="est-horas" style="padding:9px 8px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;">' + opcionesHoras(e.horas) + '</select></label>'
+      + '<label style="font-size:14px;"><input class="est-sim" type="checkbox"' + (e.simultaneo ? ' checked' : '') + '> Uso simultáneo</label>'
+      + '<label style="font-size:14px;"><input class="est-resp" type="checkbox"' + (e.respaldo !== false ? ' checked' : '') + '> Con respaldo</label>'
+      + '<span class="est-wh" style="font-size:14px;font-weight:700;color:#002747;"></span>'
+      + '<button type="button" class="est-quitar" style="margin-left:auto;background:#fff;border:1px solid rgba(0,39,71,.25);border-radius:8px;padding:6px 12px;font-size:14px;font-weight:700;color:#002747;cursor:pointer;">Quitar</button>'
+      + '</div></div>';
+    return h;
+  }
+  function leerEstudioDOM() {
+    var monto = parseFloat(String(document.getElementById('est_monto').value).replace(',', '.'));
+    if (!isFinite(monto) || monto < 0) monto = 0;
+    var pot = parseFloat(String(document.getElementById('est_panel_potencia').value).replace(',', '.'));
+    var bif = parseFloat(String(document.getElementById('est_panel_bifacial').value).replace(',', '.'));
+    var hsol = parseFloat(String(document.getElementById('est_panel_horas').value).replace(',', '.'));
+    var rend = parseFloat(String(document.getElementById('est_panel_rendimiento').value).replace(',', '.'));
+    var paneles = {
+      potencia_w: (isFinite(pot) && pot > 0) ? pot : 585,
+      bifacial_pct: (isFinite(bif) && bif >= 0 && bif <= 100) ? bif : 5,
+      horas_sol: (isFinite(hsol) && hsol > 0 && hsol <= 24) ? hsol : 5.5,
+      rendimiento_pct: (isFinite(rend) && rend > 0 && rend <= 100) ? rend : 80
+    };
+    var equipos = [];
+    Array.prototype.forEach.call(document.querySelectorAll('.fila-equipo'), function (f) {
+      var nombre = f.querySelector('.est-equipo').value;
+      var w = parseFloat(String(f.querySelector('.est-w').value).replace(',', '.'));
+      var horas = parseFloat(f.querySelector('.est-horas').value);
+      var sim = f.querySelector('.est-sim').checked;
+      var resp = f.querySelector('.est-resp').checked;
+      equipos.push({ nombre: nombre, w: isFinite(w) ? w : 0, horas: isFinite(horas) ? horas : 0, simultaneo: sim, respaldo: resp });
+    });
+    return { monto_cup: monto, equipos: equipos, paneles: paneles };
+  }
+  function recalcularEstudio() {
+    var est = leerEstudioDOM();
+    var kwhRecibo = dineroAKwh(est.monto_cup);
+    var totalWhIdeal = 0, totalWh = 0, potenciaIdeal = 0, potenciaRespaldo = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('.fila-equipo'), function (f, i) {
+      var e = est.equipos[i] || { w: 0, horas: 0, simultaneo: false, respaldo: true };
+      var wh = e.w * e.horas;
+      totalWhIdeal += wh;
+      if (e.simultaneo) {
+        potenciaIdeal += e.w;
+        if (e.respaldo) potenciaRespaldo += e.w;
+      }
+      if (e.respaldo) totalWh += wh;
+      var celda = f.querySelector('.est-wh');
+      if (celda) celda.textContent = fmtNum(wh, 0) + ' Wh/día';
+    });
+    var kwhMesIdeal = totalWhIdeal * 30 / 1000;
+    var kwhMes = totalWh * 30 / 1000;
+    var bateriaWhIdeal = totalWhIdeal ? totalWhIdeal / 0.8 : 0;
+    var bateriaWh = totalWh ? totalWh / 0.8 : 0;
+    var pan = est.paneles || { potencia_w: 585, bifacial_pct: 5, horas_sol: 5.5, rendimiento_pct: 80 };
+    var energiaPanel = pan.potencia_w * (1 + pan.bifacial_pct / 100) * pan.horas_sol * pan.rendimiento_pct / 100;
+    var panelesIdeal = totalWhIdeal > 0 && energiaPanel > 0 ? Math.ceil(totalWhIdeal / energiaPanel) : 0;
+    var panelesResp = totalWh > 0 && energiaPanel > 0 ? Math.ceil(totalWh / energiaPanel) : 0;
+    function pon(id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt; }
+    pon('est_kwh_recibo', fmtNum(kwhRecibo, 1) + ' kWh/mes');
+    var txtPanel = fmtNum(energiaPanel, energiaPanel % 1 ? 2 : 0);
+    if (txtPanel.slice(-1) === '0') txtPanel = txtPanel.slice(0, -1);
+    pon('est_panel_energia', 'Cada panel produce ' + txtPanel + ' Wh/día');
+    pon('est_ideal_total_wh', fmtNum(totalWhIdeal, 0) + ' Wh/día');
+    pon('est_ideal_total_kwh_mes', fmtNum(kwhMesIdeal, 1) + ' kWh/mes');
+    pon('est_ideal_bateria_wh', fmtNum(bateriaWhIdeal, 0) + ' Wh');
+    pon('est_ideal_bateria_ah24', fmtNum(bateriaWhIdeal / 24, 1) + ' Ah a 24 V');
+    pon('est_ideal_bateria_ah48', fmtNum(bateriaWhIdeal / 48, 1) + ' Ah a 48 V');
+    pon('est_potencia_ideal', fmtNum(potenciaIdeal, 0) + ' W');
+    pon('est_ideal_paneles', panelesIdeal + (panelesIdeal === 1 ? ' panel' : ' paneles'));
+    pon('est_resp_total_wh', fmtNum(totalWh, 0) + ' Wh/día');
+    pon('est_resp_total_kwh_mes', fmtNum(kwhMes, 1) + ' kWh/mes');
+    pon('est_resp_bateria_wh', fmtNum(bateriaWh, 0) + ' Wh');
+    pon('est_resp_bateria_ah24', fmtNum(bateriaWh / 24, 1) + ' Ah a 24 V');
+    pon('est_resp_bateria_ah48', fmtNum(bateriaWh / 48, 1) + ' Ah a 48 V');
+    pon('est_potencia_respaldo', fmtNum(potenciaRespaldo, 0) + ' W');
+    pon('est_resp_paneles', panelesResp + (panelesResp === 1 ? ' panel' : ' paneles'));
+    pon('est_comp_recibo', fmtNum(kwhRecibo, 1) + ' kWh/mes');
+    pon('est_comp_equipos', fmtNum(kwhMes, 1) + ' kWh/mes');
+  }
+  function estudio(id) {
+    var c = null;
+    clientes.forEach(function (x) { if (x.id === id) c = x; });
+    if (!c) { lista(''); return; }
+    titulo.textContent = c.nombre;
+    subtitulo.textContent = 'Estudio energético';
+    var est = c.estudio_energetico || { monto_cup: 0, equipos: [] };
+    var h = '<button id="volver">← Volver a la ficha</button>';
+    h += '<section><h2>Recibo mensual</h2>'
+      + '<div style="font-size:14px;color:#33566E;margin-bottom:8px;">Lo que pagó por la corriente el mes pasado. La app lo convierte a kWh con la tarifa residencial escalonada.</div>'
+      + '<label style="font-size:14px;font-weight:700;color:#002747;">Monto pagado en el mes (CUP)<br><input id="est_monto" type="number" min="0" step="any" value="' + esc(est.monto_cup || 0) + '" style="width:100%;box-sizing:border-box;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;"></label>'
+      + '<table style="margin-top:10px;">' + fila('kWh según recibo', '<strong id="est_kwh_recibo"></strong>') + '</table>'
+      + '<div class="alerta" style="margin-top:10px">El recibo subestima el consumo real: la persona solo tiene unas 4 horas de corriente al día, así que con corriente completa consumiría más.</div>'
+      + '</section>';
+    h += '<section><h2>Equipos de la casa</h2>'
+      + '<div style="font-size:14px;color:#33566E;margin-bottom:6px;">El W es el consumo estimado del equipo; se puede cambiar. Marca «uso simultáneo» en los equipos que se puedan usar a la vez, y «Con respaldo» solo en los que van con el respaldo (no todo lo de la casa va con el respaldo; los cálculos solo cuentan esos).</div>'
+      + '<div id="est_equipos">'
+      + (est.equipos || []).map(function (e) { return filaEquipo({ nombre: e.nombre || '', w: e.w || 0, horas: e.horas || 0, simultaneo: !!e.simultaneo, respaldo: e.respaldo !== false }); }).join('')
+      + '</div>'
+      + '<div style="margin-top:10px;"><button id="est_anadir" type="button" style="background:#002747;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;cursor:pointer;">Añadir equipo</button></div>'
+      + '</section>';
+    var pan = est.paneles || {};
+    var panPot = (pan.potencia_w != null && isFinite(pan.potencia_w)) ? pan.potencia_w : 585;
+    var panBif = (pan.bifacial_pct != null && isFinite(pan.bifacial_pct)) ? pan.bifacial_pct : 5;
+    var panHoras = (pan.horas_sol != null && isFinite(pan.horas_sol)) ? pan.horas_sol : 5.5;
+    var panRend = (pan.rendimiento_pct != null && isFinite(pan.rendimiento_pct)) ? pan.rendimiento_pct : 80;
+    h += '<section><h2>Paneles solares</h2>'
+      + '<div style="font-size:14px;color:#33566E;margin-bottom:8px;">Parámetros del panel que se va a instalar; se pueden cambiar. La energía de un panel al día es potencia × (1 + bifacial) × horas de sol × rendimiento real. Los 585 W son potencia de laboratorio (STC); en real el panel rinde menos por el calor, la suciedad, el cableado y el inversor.</div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;">'
+      + '<label style="font-size:14px;font-weight:700;color:#002747;">Potencia del panel (W)<br><input id="est_panel_potencia" type="number" min="1" step="any" value="' + esc(panPot) + '" style="width:110px;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;"></label>'
+      + '<label style="font-size:14px;font-weight:700;color:#002747;">Bifacial (%)<br><input id="est_panel_bifacial" type="number" min="0" max="100" step="any" value="' + esc(panBif) + '" style="width:80px;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;"></label>'
+      + '<label style="font-size:14px;font-weight:700;color:#002747;">Horas de sol al día<br><input id="est_panel_horas" type="number" min="0.5" max="24" step="any" value="' + esc(panHoras) + '" style="width:80px;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;"></label>'
+      + '<label style="font-size:14px;font-weight:700;color:#002747;">Rendimiento real (%)<br><input id="est_panel_rendimiento" type="number" min="1" max="100" step="any" value="' + esc(panRend) + '" style="width:80px;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;"></label>'
+      + '</div>'
+      + '<div id="est_panel_energia" style="font-size:14px;font-weight:700;color:#002747;margin-top:8px;"></div>'
+      + '</section>';
+    h += '<section><h2>Resultados — Caso ideal</h2><table>'
+      + fila('Energía total', '<strong id="est_ideal_total_wh"></strong>')
+      + fila('Energía total al mes', '<strong id="est_ideal_total_kwh_mes"></strong>')
+      + fila('Batería necesaria', '<strong id="est_ideal_bateria_wh"></strong> (<span id="est_ideal_bateria_ah24"></span> · <span id="est_ideal_bateria_ah48"></span>)')
+      + fila('Potencia máxima ideal', '<strong id="est_potencia_ideal"></strong>')
+      + fila('Paneles necesarios', '<strong id="est_ideal_paneles"></strong>')
+      + '</table>'
+      + '<div style="font-size:13px;color:#5b6b78;margin-top:8px;">El caso ideal cuenta TODOS los equipos de la lista, vayan o no con el respaldo: es lo que consumiría la casa si todo se usara, y la potencia máxima si todo se conectara a la vez.</div>'
+      + '</section>';
+    h += '<section><h2>Resultados — Caso con respaldo</h2><table>'
+      + fila('Energía total', '<strong id="est_resp_total_wh"></strong>')
+      + fila('Energía total al mes', '<strong id="est_resp_total_kwh_mes"></strong>')
+      + fila('Batería necesaria', '<strong id="est_resp_bateria_wh"></strong> (<span id="est_resp_bateria_ah24"></span> · <span id="est_resp_bateria_ah48"></span>)')
+      + fila('Potencia máxima con respaldo', '<strong id="est_potencia_respaldo"></strong>')
+      + fila('Paneles necesarios', '<strong id="est_resp_paneles"></strong>')
+      + '</table>'
+      + '<div style="font-size:13px;color:#5b6b78;margin-top:8px;">El caso con respaldo es el real: solo cuenta los equipos marcados «Con respaldo». La batería se calcula para que el consumo del día sea el 80 % de su capacidad (20 % de reserva). La potencia máxima con respaldo es la suma de los simultáneos que además van con el respaldo.</div>'
+      + '</section>';
+    h += '<section><h2>Resumen</h2><table>'
+      + fila('Según el recibo', '<strong id="est_comp_recibo"></strong>')
+      + fila('Según los equipos', '<strong id="est_comp_equipos"></strong>')
+      + '</table>'
+      + '<div style="font-size:14px;color:#33566E;margin-top:8px;">El recibo es lo que la persona consume hoy, limitada por unas 4 horas de corriente de corriente al día. Los equipos son lo que necesitaría con corriente completa; por eso el estudio se dimensiona con los equipos.</div>'
+      + '</section>';
+    h += '<div style="margin-top:14px;"><button id="btnGuardarEstudio" type="button" style="background:#002747;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;cursor:pointer;">Guardar estudio</button>'
+      + ' <button id="btnCancelarEstudio" type="button" style="background:#fff;border:1px solid rgba(0,39,71,.25);border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;color:#002747;cursor:pointer;">Cancelar</button>'
+      + '<div id="mensajeEstudio" style="font-size:14px;margin-top:6px;"></div></div>';
+    app.innerHTML = h;
+    document.getElementById('volver').addEventListener('click', function () { ficha(id); window.scrollTo(0, 0); });
+    document.getElementById('btnCancelarEstudio').addEventListener('click', function () { ficha(id); window.scrollTo(0, 0); });
+    function enlazarFila(f) {
+      f.querySelector('.est-equipo').addEventListener('change', function () {
+        var wDef = wPorDefecto(f.querySelector('.est-equipo').value);
+        if (wDef != null) f.querySelector('.est-w').value = wDef;
+        recalcularEstudio();
+      });
+      f.querySelector('.est-w').addEventListener('input', recalcularEstudio);
+      f.querySelector('.est-horas').addEventListener('change', recalcularEstudio);
+      f.querySelector('.est-sim').addEventListener('change', recalcularEstudio);
+      f.querySelector('.est-resp').addEventListener('change', recalcularEstudio);
+      f.querySelector('.est-quitar').addEventListener('click', function () {
+        f.parentNode.removeChild(f);
+        recalcularEstudio();
+      });
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('.fila-equipo'), enlazarFila);
+    document.getElementById('est_monto').addEventListener('input', recalcularEstudio);
+    document.getElementById('est_panel_potencia').addEventListener('input', recalcularEstudio);
+    document.getElementById('est_panel_bifacial').addEventListener('input', recalcularEstudio);
+    document.getElementById('est_panel_horas').addEventListener('input', recalcularEstudio);
+    document.getElementById('est_panel_rendimiento').addEventListener('input', recalcularEstudio);
+    document.getElementById('est_anadir').addEventListener('click', function () {
+      var cont = document.getElementById('est_equipos');
+      var div = document.createElement('div');
+      div.innerHTML = filaEquipo({ nombre: EQUIPOS_ESTUDIO[0][0], w: EQUIPOS_ESTUDIO[0][1], horas: 0, simultaneo: false, respaldo: true });
+      var f = div.firstChild;
+      cont.appendChild(f);
+      enlazarFila(f);
+      recalcularEstudio();
+    });
+    document.getElementById('btnGuardarEstudio').addEventListener('click', function () {
+      var msg = document.getElementById('mensajeEstudio');
+      msg.textContent = 'Guardando…';
+      fetch('clientes/' + encodeURIComponent(id) + '/editar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ estudio_energetico: leerEstudioDOM() }) }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+        if (res.ok && res.j.ok) {
+          if (res.j.drive === false) avisoEdicion = 'Estudio guardado en el teléfono, no se pudo subir a Drive: ' + (res.j.drive_error || 'motivo desconocido');
+          else avisoEdicion = 'Estudio guardado.';
+          refrescarPendiente();
+          recargarFicha(id);
+        } else { msg.textContent = 'No se pudo guardar: ' + ((res.j && res.j.error) || 'error'); }
+      }).catch(function (e) { msg.textContent = 'No se pudo guardar: ' + e.message; });
+    });
+    recalcularEstudio();
+    window.scrollTo(0, 0);
+  }
+
+  function recargarFicha(id) {
+    fetch('clientes.json?t=' + Date.now()).then(function (r) { return r.json(); }).then(function (d) {
+      clientes = d.clientes || [];
+      ficha(id);
+    }).catch(function (e) {
+      var m = document.getElementById('mensajeFotos');
+      if (m) m.textContent = 'Fotos guardadas, pero no se pudo recargar la ficha (' + e.message + ').';
+    });
+  }
+  // Edición de ficha (v18): formulario con todos los campos editables;
+  // el id se muestra pero no se puede cambiar. Mismo estilo que el
+  // resto de la app; la página no se rediseña.
+  // Una entrada de lista como texto legible (v19/S5): un dict
+  // {"fecha", "descripcion"} se muestra como "fecha: descripcion".
+  // Sin esto, join('\n') lo convertía en la cadena de objeto y el
+  // texto se perdía.
+  function textoDeLinea(v) {
+    if (v == null) return '';
+    if (typeof v === 'string') return v;
+    if (typeof v === 'object') {
+      if (v.fecha && v.descripcion) return v.fecha + ': ' + v.descripcion;
+      if (v.fecha) return String(v.fecha);
+      if (v.descripcion) return String(v.descripcion);
+      return '';
+    }
+    return String(v);
+  }
+  function lineasTexto(txt) {
+    var out = [];
+    String(txt || '').split('\n').forEach(function (l) {
+      var t = l.trim();
+      if (t) out.push(t);
+    });
+    return out;
+  }
+  function paresTexto(txt) {
+    var out = [];
+    lineasTexto(txt).forEach(function (l) {
+      var p = l.indexOf(':');
+      if (p < 0) out.push([l, '']);
+      else out.push([l.substring(0, p).trim(), l.substring(p + 1).trim()]);
+    });
+    return out;
+  }
+  function paresLineas(arr) {
+    var out = [];
+    (arr || []).forEach(function (t) {
+      if (t && t.length >= 2) out.push(t[0] + ': ' + t[1]);
+    });
+    return out.join('\n');
+  }
+  function editarFicha(id) {
+    var c = null;
+    clientes.forEach(function (x) { if (x.id === id) c = x; });
+    if (!c) { lista(''); return; }
+    titulo.textContent = c.nombre;
+    subtitulo.textContent = 'Editar ficha';
+    function val(k) { return c[k] == null ? '' : String(c[k]); }
+    function campo(etiqueta, inner) {
+      return '<div style="margin-top:10px;"><label style="font-size:14px;font-weight:700;color:#002747;">' + etiqueta + '<br>' + inner + '</label></div>';
+    }
+    function entrada(cid, v) {
+      return '<input id="' + cid + '" type="text" value="' + esc(v) + '" style="width:100%;box-sizing:border-box;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;">';
+    }
+    function area(cid, v, filas) {
+      return '<textarea id="' + cid + '" rows="' + filas + '" style="width:100%;box-sizing:border-box;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;">' + esc(v) + '</textarea>';
+    }
+    var h = '<button id="volver">← Volver a la ficha</button>';
+    h += '<section><h2>Editar ficha</h2>';
+    h += '<div style="font-size:14px;color:#33566E;">ID: ' + esc(c.id) + ' (no se puede cambiar)</div>';
+    h += campo('Nombre', entrada('e_nombre', val('nombre')));
+    h += campo('Contacto', entrada('e_contacto', val('contacto')));
+    h += campo('Dirección', area('e_direccion', val('direccion'), 2));
+    h += '<div style="margin-top:10px;"><label style="font-size:14px;font-weight:700;color:#002747;">Estado<br><select id="e_estado" style="width:100%;box-sizing:border-box;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;">'
+      + '<option value="en curso"' + (val('estado') === 'en curso' ? ' selected' : '') + '>En curso</option>'
+      + '<option value="terminado"' + (val('estado') === 'terminado' ? ' selected' : '') + '>Terminado</option></select></label></div>';
+    h += campo('Canal', entrada('e_canal', val('canal')));
+    h += campo('Circuito eléctrico', entrada('e_circuito', val('circuito')));
+    h += campo('Prioridad', '<input id="e_prioridad" type="number" value="' + esc(val('prioridad')) + '" style="width:100%;box-sizing:border-box;padding:9px 10px;font-size:15px;border:1px solid rgba(0,39,71,.25);border-radius:10px;">');
+    h += campo('Primer contacto', entrada('e_primer_contacto', val('primer_contacto')));
+    h += campo('Resumen', area('e_resumen', val('resumen'), 3));
+    h += campo('Alerta', area('e_alerta', val('alerta'), 2));
+    h += campo('Pendientes (una por línea)', area('e_pendientes', (c.pendientes || []).map(textoDeLinea).join('\n'), 4));
+    h += campo('Trabajos (una por línea)', area('e_trabajos', (c.trabajos || []).map(textoDeLinea).join('\n'), 4));
+    h += campo('Instalado (líneas «Título: texto»)', area('e_instalado', paresLineas(c.instalado), 3));
+    h += campo('Documentos (líneas «Título: URL»)', area('e_documentos', paresLineas(c.documentos), 3));
+    h += '<div style="margin-top:14px;"><button id="btnGuardarEdicion" type="button" style="background:#002747;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;cursor:pointer;">Guardar</button>'
+      + ' <button id="btnCancelarEdicion" type="button" style="background:#fff;border:1px solid rgba(0,39,71,.25);border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;color:#002747;cursor:pointer;">Cancelar</button>'
+      + '<div id="mensajeEdicion" style="font-size:14px;margin-top:6px;"></div></div>';
+    h += '</section>';
+    app.innerHTML = h;
+    document.getElementById('volver').addEventListener('click', function () { ficha(id); window.scrollTo(0, 0); });
+    document.getElementById('btnCancelarEdicion').addEventListener('click', function () { ficha(id); window.scrollTo(0, 0); });
+    document.getElementById('btnGuardarEdicion').addEventListener('click', function () { guardarEdicion(id); });
+    window.scrollTo(0, 0);
+  }
+  function guardarEdicion(id) {
+    function v(cid) { var el = document.getElementById(cid); return el ? el.value : ''; }
+    var prio = v('e_prioridad').trim();
+    var datos = {
+      nombre: v('e_nombre').trim(),
+      contacto: v('e_contacto').trim(),
+      direccion: v('e_direccion').trim(),
+      estado: v('e_estado'),
+      canal: v('e_canal').trim(),
+      circuito: v('e_circuito').trim(),
+      primer_contacto: v('e_primer_contacto').trim(),
+      resumen: v('e_resumen').trim(),
+      alerta: v('e_alerta').trim(),
+      pendientes: lineasTexto(v('e_pendientes')),
+      trabajos: lineasTexto(v('e_trabajos')),
+      instalado: paresTexto(v('e_instalado')),
+      documentos: paresTexto(v('e_documentos'))
+    };
+    if (prio === '') datos.prioridad = '';
+    else datos.prioridad = parseInt(prio, 10);
+    var msg = document.getElementById('mensajeEdicion');
+    msg.textContent = 'Guardando…';
+    fetch('clientes/' + encodeURIComponent(id) + '/editar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+      if (res.ok && res.j.ok) {
+        if (res.j.drive === false) avisoEdicion = 'Guardado en el teléfono, no se pudo subir a Drive: ' + (res.j.drive_error || 'motivo desconocido');
+        refrescarPendiente();
+        recargarFicha(id);
+      } else { msg.textContent = 'No se pudo guardar: ' + ((res.j && res.j.error) || 'error'); }
+    }).catch(function (e) { msg.textContent = 'No se pudo guardar: ' + e.message; });
+  }
+  // Reduce cada foto a max. 1600 px y JPEG 0.8 antes de subirla: las fotos
+  // del telefono pesan MB y no tiene sentido guardarlas enteras.
+  function reducirFoto(file) {
+    return new Promise(function (res, rej) {
+      var lector = new FileReader();
+      lector.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var max = 1600, w = img.width, hgt = img.height;
+          if (w > max || hgt > max) { var k = Math.min(max / w, max / hgt); w = Math.round(w * k); hgt = Math.round(hgt * k); }
+          var cv = document.createElement('canvas');
+          cv.width = w; cv.height = hgt;
+          cv.getContext('2d').drawImage(img, 0, 0, w, hgt);
+          cv.toBlob(function (b) {
+            if (!b) { rej(new Error('no se pudo procesar la foto')); return; }
+            var l2 = new FileReader();
+            l2.onload = function () { res({ nombre: file.name, datos: l2.result }); };
+            l2.onerror = function () { rej(new Error('no se pudo leer la foto')); };
+            l2.readAsDataURL(b);
+          }, 'image/jpeg', 0.8);
+        };
+        img.onerror = function () { rej(new Error('el archivo no es una imagen')); };
+        img.src = lector.result;
+      };
+      lector.onerror = function () { rej(new Error('no se pudo leer la foto')); };
+      lector.readAsDataURL(file);
+    });
+  }
+  function subirFotos(id) {
+    var input = document.getElementById('inputFotos');
+    var msgF = document.getElementById('mensajeFotos');
+    var archivos = input.files;
+    if (!archivos || !archivos.length) return;
+    msgF.textContent = 'Procesando ' + archivos.length + (archivos.length === 1 ? ' foto…' : ' fotos…');
+    var promesas = [];
+    for (var i = 0; i < archivos.length; i++) promesas.push(reducirFoto(archivos[i]));
+    Promise.all(promesas).then(function (fotos) {
+      return fetch('fotos/' + encodeURIComponent(id), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fotos: fotos }) });
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+      if (res.ok) { recargarFicha(id); }
+      else { msgF.textContent = 'No se pudieron añadir las fotos: ' + (res.j.error || 'error'); }
+    }).catch(function (e) { msgF.textContent = 'No se pudieron añadir las fotos: ' + e.message; });
+  }
+  // Planos (v13): mismo procesado que las fotos (max. 1600 px JPEG 0.8),
+  // con título (opcional, si no el nombre del archivo) y tipo.
+  function subirPlanos(id) {
+    var input = document.getElementById('inputPlanos');
+    var msgP = document.getElementById('mensajePlanos');
+    var archivos = input.files;
+    if (!archivos || !archivos.length) return;
+    var tipo = document.getElementById('tipoPlano').value;
+    var tituloBase = document.getElementById('tituloPlano').value.trim();
+    msgP.textContent = 'Procesando ' + archivos.length + (archivos.length === 1 ? ' plano…' : ' planos…');
+    var promesas = [];
+    for (var i = 0; i < archivos.length; i++) promesas.push(reducirFoto(archivos[i]));
+    Promise.all(promesas).then(function (fotos) {
+      var planos = fotos.map(function (f, i) {
+        var titulo = tituloBase || '';
+        if (!titulo) titulo = f.nombre.replace(/\.[^.]*$/, '').replace(/_/g, ' ').replace(/-/g, ' ').trim() || 'Plano';
+        else if (fotos.length > 1) titulo = titulo + ' (' + (i + 1) + ')';
+        return { nombre: f.nombre, titulo: titulo, tipo: tipo, datos: f.datos };
+      });
+      return fetch('planos/' + encodeURIComponent(id), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ planos: planos }) });
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+      if (res.ok) { recargarFicha(id); }
+      else { msgP.textContent = 'No se pudieron añadir los planos: ' + (res.j.error || 'error'); }
+    }).catch(function (e) { msgP.textContent = 'No se pudieron añadir los planos: ' + e.message; });
+  }
+
+  fetch('api/version').then(function (r) { return r.json(); }).catch(function () { return null; }).then(function (v) {
+    versionInfo = v;
+    var pie = document.getElementById('pie');
+    if (pie && v && v.version) pie.textContent = 'LUMOS — Respaldos Energéticos · Contacto: 58010900 · Fichas LUMOS v' + v.version;
+  });
+  fetch('api/drive').then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (d) {
+    driveFijo = (d && d.file_id) || null;
+    return fetch('clientes.json');
+  }).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(function (d) {
+    clientes = d.clientes || [];
+    if (!clientes.length) throw new Error('sin clientes');
+    lista('');
+    // v19/S1: al abrir, si hay cambios sin subir, se reintentan solos.
+    refrescarPendiente().then(function () {
+      if (pendiente && pendiente.pendiente) reintentarPendiente();
+    });
+  }).catch(function (e) {
+    app.innerHTML = '<div id="estado">No se pudieron cargar las fichas (' + esc(e.message) + '). Cierra y vuelve a abrir la app.</div>';
+  });
+})();
+</script>
+</body>
+</html>

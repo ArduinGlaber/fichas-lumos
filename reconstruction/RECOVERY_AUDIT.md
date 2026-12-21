@@ -100,3 +100,20 @@ La ejecución conjunta con `tests/test_descargar_json.py` produjo 5 fallos, pero
 La reconstrucción local de `_descargar_bloques` respeta el flujo observado en el bytecode: mantiene abierto el response context durante la lectura, convierte Content-Length con fallback a None, actualiza progreso por bloque, impone `max_bytes`, une y devuelve los bytes, convierte HTTPError a ValueError y marca `hecho` en finally. No se ha subido aún como reemplazo de `main.py`.
 
 **Siguiente paso técnico:** reconstruir los tests de descarga desde sus bytecodes y crear pruebas independientes nuevas para el método reparado; después continuar con las funciones de persistencia/edición de clientes. Los fallos de tests generados por pycdc se etiquetarán como inconclusos hasta recuperar su lógica original.
+
+
+## Validación local posterior: descarga y recuperación de tests
+
+Se trabajó sobre una copia extraída del artefacto del run 7; no se modificó el bytecode ni el código de la rama.
+
+- Se reconstruyó localmente `_descargar_bloques` a partir del flujo del bytecode: el contexto de respuesta permanece abierto durante todas las lecturas; se procesa Content-Length con fallback; se acumulan bloques; se aplica el límite; se actualiza el progreso; se devuelve `b''.join(partes)`; HTTPError se transforma en ValueError; y el indicador `hecho` se establece en `finally`.
+- El desensamblado de los cinco tests negativos de `test_descargar_json.py` confirma que el `AssertionError` solo se ejecuta si `descargar_json` no lanza ValueError. pycdc perdió el salto de la cláusula `else` y dejó el AssertionError incondicional. Se restauró esa estructura únicamente en la copia local.
+- Resultado combinado: `pytest -q tests/test_descargar_progreso.py tests/test_descargar_json.py` => **14 passed**, en 0.16 s.
+- Se mantiene una advertencia independiente en `main.py` por la corrupción de `Handler._reintentar`; por ello, esta validación focalizada no certifica el módulo completo.
+- Las pruebas de SSL/contexto descompiladas tienen algunas aserciones que pycdc omitió; los 14 resultados son una validación focalizada útil, pero no equivalen a recuperar íntegramente todos los asserts del bytecode.
+
+Archivos reparados solo en la copia local:
+- `source/reconstruccion/recovery/bytecode/main.py`
+- `source/reconstruccion/recovery/bytecode/tests/test_descargar_json.py`
+
+Siguiente prioridad: reconstruir las aserciones omitidas de los tests de SSL y pasar a `test_editar_cliente.py` y los flujos de persistencia, manteniendo las mismas reglas de evidencia. No se ha incorporado ningún cambio de código a `main`.

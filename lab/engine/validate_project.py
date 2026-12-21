@@ -55,8 +55,8 @@ def build_plan(project: dict[str, Any]) -> dict[str, Any]:
             "run_android_emulator_tests", "publish_source_and_evidence"
         ],
         "blocked_on": [
-            "Android packaging adapter is not implemented; source scaffold is not an APK.",
-            "Emulator and physical-device acceptance remain mandatory for Android delivery."
+            "Android Python/WebView adapter is a prototype and must pass reproducible build and emulator validation.",
+            "Functional UI tests and physical-device acceptance remain mandatory for Android delivery."
         ]
     }
 

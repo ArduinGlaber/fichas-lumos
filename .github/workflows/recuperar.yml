@@ -1,0 +1,80 @@
+name: Recuperar código Python desde APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/recuperar.yml"
+      - "recovery/input/**"
+
+permissions:
+  contents: read
+
+jobs:
+  recuperar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar herramientas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake git python3
+          git clone --depth 1 https://github.com/zrax/pycdc.git /tmp/pycdc
+          cmake -S /tmp/pycdc -B /tmp/pycdc/build
+          cmake --build /tmp/pycdc/build --parallel 2
+
+      - name: Recuperar y descompilar
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p recovery-output/source recovery-output/disassembly recovery-output/logs
+          test -s recovery/input/pyc_bundle.tar.gz.b64
+          base64 -d recovery/input/pyc_bundle.tar.gz.b64 > /tmp/pyc_bundle.tar.gz
+          python3 - <<'PY'
+          import tarfile
+          with tarfile.open('/tmp/pyc_bundle.tar.gz', 'r:gz') as tf:
+              for member in tf.getmembers():
+                  if member.name.startswith('/') or '..' in member.name.split('/'):
+                      raise SystemExit(f"Ruta insegura en el paquete: {member.name}")
+              tf.extractall('/tmp/lumos-pyc', filter='data')
+          PY
+          PYCDC="$(find /tmp/pycdc/build -type f -name pycdc -perm -111 | head -n 1)"
+          PYCDAS="$(find /tmp/pycdc/build -type f -name pycdas -perm -111 | head -n 1 || true)"
+          if [[ -z "$PYCDC" ]]; then
+            echo "No se encontró pycdc tras compilar." | tee recovery-output/logs/build-error.txt
+            exit 1
+          fi
+          while IFS= read -r -d '' file; do
+            rel="${file#/tmp/lumos-pyc/}"
+            stem="${rel%.pyc}"
+            mkdir -p "recovery-output/source/$(dirname "$stem")" "recovery-output/disassembly/$(dirname "$stem")"
+            "$PYCDC" "$file" > "recovery-output/source/${stem}.py" 2> "recovery-output/logs/${stem//\//_}.pycdc.log" || true
+            if [[ -n "$PYCDAS" ]]; then
+              "$PYCDAS" "$file" > "recovery-output/disassembly/${stem}.asm" 2> "recovery-output/logs/${stem//\//_}.pycdas.log" || true
+            fi
+          done < <(find /tmp/lumos-pyc -type f -name '*.pyc' -print0)
+          {
+            echo "# Informe de recuperación"
+            echo
+            echo "- Entrada: bytecode Python extraído de la APK v20."
+            echo "- Runtime indicado: CPython 3.14."
+            echo "- Herramienta: pycdc/pycdas."
+            echo "- La salida puede ser parcial si pycdc no reconoce instrucciones de Python 3.14."
+            echo "- Se excluyeron datos de clientes, planos y otros datos privados."
+            echo
+            echo "## Archivos procesados"
+            find /tmp/lumos-pyc -type f -name '*.pyc' | sed 's#^/tmp/lumos-pyc/##' | sort
+          } > recovery-output/INFORME.md
+
+      - name: Publicar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fichas-lumos-recuperacion
+          path: recovery-output/
+          if-no-files-found: warn
+          retention-days: 30

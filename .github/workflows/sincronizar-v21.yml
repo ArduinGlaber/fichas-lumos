@@ -177,7 +177,7 @@ jobs:
   android-emulator:
     name: Emulación Android acelerada y validación de arranque
     needs: sync-and-build
-    runs-on: macos-15-intel
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       actions: read
@@ -194,14 +194,22 @@ jobs:
           name: fichas-lumos-v21-apk-candidate
           path: /tmp/lumos-candidate
 
-      - name: Preparar diagnóstico del runner
+      - name: Habilitar y comprobar KVM
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "${RUNNER_TEMP}/lumos-emulator-evidence"
-          uname -a > "${RUNNER_TEMP}/lumos-emulator-evidence/runner.txt"
-          sw_vers >> "${RUNNER_TEMP}/lumos-emulator-evidence/runner.txt"
-          sysctl -n machdep.cpu.brand_string >> "${RUNNER_TEMP}/lumos-emulator-evidence/runner.txt" 2>&1 || true
+          echo "=== CPU"
+          lscpu
+          echo "=== Memoria y disco"
+          free -h
+          df -h /
+          echo "=== KVM"
+          test -e /dev/kvm || { echo 'KVM no está disponible en este runner Ubuntu.' >&2; exit 1; }
+          sudo chmod 666 /dev/kvm
+          ls -l /dev/kvm
+          if command -v kvm-ok >/dev/null 2>&1; then
+            sudo kvm-ok
+          fi
 
       - name: Validar sintaxis del smoke test Android
         run: bash -n scripts/android-emulator-smoke.sh
@@ -210,7 +218,7 @@ jobs:
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
           api-level: 35
-          emulator-boot-timeout: 420
+          emulator-boot-timeout: 600
           target: google_apis
           arch: x86_64
           profile: pixel_5
@@ -219,7 +227,7 @@ jobs:
           heap-size: 512M
           disk-size: 4G
           force-avd-creation: true
-          emulator-options: -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-options: -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -no-metrics -show-kernel
           disable-animations: true
           script: bash scripts/android-emulator-smoke.sh /tmp/lumos-candidate/fichas-lumos-v21-test.apk
 

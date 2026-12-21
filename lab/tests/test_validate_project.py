@@ -26,7 +26,7 @@ class ProjectContractTests(unittest.TestCase):
         self.assertEqual(plan["status"], "source_generation_available")
         self.assertTrue(plan["source_generation_ready"])
         self.assertFalse(plan["generation_ready"])
-        self.assertIn("generate_application_source", plan["planned_stages"])
+        self.assertIn("generate_python_web_source", plan["planned_stages"])
 
     def test_real_data_in_ci_is_rejected(self):
         project = copy.deepcopy(self.project)

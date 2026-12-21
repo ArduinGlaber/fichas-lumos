@@ -77,7 +77,7 @@ jobs:
           emulator-options: -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -no-metrics -show-kernel
           disable-animations: true
           script: |
-            set -euo pipefail
+            set -eu
             adb install "$RUNNER_TEMP/apk/lumos-python-webview-debug.apk"
             adb shell am start -n org.lumos.generated/.MainActivity
             sleep 8

@@ -41,3 +41,6 @@ The v1 JSON contract is `lab/PROJECT_SPEC.schema.json`. JSON is the canonical in
 
 ## Android Python/WebView prototype
 A prototype adapter is present under `lab/adapters/android-webview`. Chaquopy embeds the Python runtime; a small Java Activity starts a loopback-only Python HTTP service, while the WebView renders bundled HTML/CSS/JS. The prototype targets minSdk 24 and arm64-v8a/x86_64. This is a deliberate thin Android bridge, not a switch to Java/Kotlin application logic. Build, emulator, lifecycle, security and physical-device tests are still required before production use.
+
+## Current generator boundary
+The first generator is intentionally scoped to local note-taking briefs. It emits CRUD/search/SQLite behavior and a bundled web UI, and writes a generation report that explicitly defers photo/media features and any requirement without a matching capability. It rejects unrelated application domains instead of silently generating the wrong app. This is a tested vertical slice, not yet a general-purpose natural-language app generator.

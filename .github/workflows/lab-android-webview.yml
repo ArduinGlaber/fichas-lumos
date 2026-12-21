@@ -48,6 +48,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/apk/lumos-python-webview-debug.apk"
           sha256sum "$RUNNER_TEMP/apk/lumos-python-webview-debug.apk" | tee "$RUNNER_TEMP/apk/SHA256SUMS.txt"
+      - name: Upload debug APK and checksum
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumos-python-webview-android-debug
+          path: ${{ runner.temp }}/apk/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Prepare KVM acceleration
         run: |
           test -e /dev/kvm
@@ -97,11 +105,3 @@ jobs:
             print("PASS: Android embedded Python HTTP + SQLite CRUD + bundled web frontend")
             PY
             adb logcat -d -t 3000 | grep -E "Python|Chaquopy|chromium|AndroidRuntime" | tail -80 || true
-      - name: Upload debug APK and checksum
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: lumos-python-webview-android-debug
-          path: ${{ runner.temp }}/apk/
-          if-no-files-found: warn
-          retention-days: 7

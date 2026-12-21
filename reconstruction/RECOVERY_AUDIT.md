@@ -77,3 +77,15 @@ El usuario confirmó que la actualización modular por deltas fue abandonada y q
 2. Aislar las pruebas de actualización modular obsoletas sin eliminarlas.
 3. Validar comportamiento con pruebas independientes cuando la fuente de tests descompilada esté incompleta.
 4. No generar ni publicar APK hasta superar las validaciones funcionales.
+
+
+## Hallazgo adicional: `_descargar_bloques`
+
+La comparación de `main.py` con el objeto de código `_descargar_bloques` en el desensamblado demuestra otra pérdida semántica de pycdc:
+
+- El bytecode abre la respuesta HTTP con un bloque `with`, obtiene `Content-Length` (aceptando ausencia o valor no numérico), y guarda el total en `_PROGRESO`.
+- Lee repetidamente bloques de tamaño `_TAMANO_BLOQUE`, acumula el número de bytes, aborta si supera `max_bytes`, agrega cada bloque a `partes` y actualiza `_PROGRESO['recibidos']`.
+- Al terminar, ejecuta `b''.join(partes)`, marca `_PROGRESO['hecho'] = True` y devuelve el contenido binario.
+- La fuente descompilada no devuelve ese contenido, contiene bloques `pass` donde el bytecode demuestra operaciones reales y marca el progreso como terminado demasiado pronto. Por tanto, no es apta para descargar JSON, APK ni otros archivos.
+
+Este método debe reconstruirse directamente desde el desensamblado y probarse con respuestas HTTP simuladas, incluyendo Content-Length ausente/incorrecto, límite excedido, error HTTP y respuesta vacía. Se añade a la lista de funciones críticas junto con `_reintentar`.

@@ -6,7 +6,7 @@ Rama: `recovery/preserve-bytecode`
 ## Resultado de esta iteración
 
 - Recuperados `main.py`, `estudio.py` y el frontend `index.html` como candidato local.
-- Corregidos manualmente dos bloques dañados por la descompilación: reintento de sincronización y descarga HTTP por bloques.
+- Corregidos manualmente bloques dañados por la descompilación: reintento de sincronización, descarga HTTP por bloques, filtrado de metadatos de planos y respuestas de error/limpieza al subir fotos y planos.
 - Añadido `POST /clientes/nuevo`: genera ID en servidor, valida campos, conserva fichas existentes, guarda localmente y registra pendiente si Drive falla.
 - Añadido el formulario «Nuevo cliente»; tras guardar abre la ficha creada y muestra el estado de sincronización.
 - Protegida la operación completa de edición bajo `_BLOQUEO` para evitar sobrescritura por operaciones concurrentes.
@@ -17,9 +17,10 @@ Rama: `recovery/preserve-bytecode`
 - 63 pruebas de estudio energético: pasan.
 - 24 pruebas de alta y edición: pasan.
 - 2 pruebas estáticas de frontend: pasan; `node --check` pasa.
+- 3 pruebas de limpieza/metadata de fotos y planos: pasan.
 - 3 smoke checks independientes de descarga por bloques: pasan.
-- Conjunto focal combinado: 89 pruebas pasan.
-- Se ejecutaron también módulos de regresión recuperados. Algunos completan sus aserciones pero no terminan limpiamente por hilos HTTP activos en fixtures descompilados. No se declara la suite completa aprobada.
+- Conjunto focal combinado: **92 pruebas pasan**.
+- Se ejecutaron también módulos recuperados de regresión. Algunos completan sus aserciones pero no terminan limpiamente por hilos HTTP activos en fixtures descompilados. No se declara la suite completa aprobada.
 - No se usa como evidencia `test_descargar_json.py` (aserciones recuperadas defectuosas) ni `test_generar_delta.py` (depende de un módulo ausente).
 
 ## Android

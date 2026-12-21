@@ -87,6 +87,6 @@ No incorporar el antiguo `private.tar` ni datos reales a GitHub, fixtures o arte
 
 
 - Prueba adicional de migración: confirma que importar JSON elimina metadata/adjuntos locales antiguos y que restaurar después el ZIP vuelve a asociar archivos mediante el ID original. Las 3 pruebas de import/export pasan.
-- Paquete local actualizado: `lumos-recovery-working-set-v21.zip`, SHA-256 `b276755d4957d1629301c79d12a89682005845917cca47257a19df1120d2bf4c`. El paquete no contiene el `private.tar` original ni datos reales.
+- Paquete local actualizado: `lumos-recovery-working-set-v21.zip`, SHA-256 `8822bd403623e5a6458d30ea01da7dc1f4d199c122dae592fb7d354a4063b272`. El paquete no contiene el `private.tar` original ni datos reales.
 
 - El paquete v21 ya no incluye `python/clientes.json` en el directorio de ejecución: la app inicia vacía. El fixture sintético quedó en `python/tests/fixtures/` y `conftest.py` lo instala solo durante pytest y lo retira al terminar.

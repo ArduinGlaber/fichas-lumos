@@ -38,3 +38,6 @@ The v1 JSON contract is `lab/PROJECT_SPEC.schema.json`. JSON is the canonical in
 - Pin action versions, toolchains and dependencies before claiming reproducibility.
 - Record commit SHA, build environment, dependency lock state, artifact SHA-256 and test outcomes.
 - Separate build, test, artifact publication, integration and production release permissions.
+
+## Android Python/WebView prototype
+A prototype adapter is present under `lab/adapters/android-webview`. Chaquopy embeds the Python runtime; a small Java Activity starts a loopback-only Python HTTP service, while the WebView renders bundled HTML/CSS/JS. The prototype targets minSdk 24 and arm64-v8a/x86_64. This is a deliberate thin Android bridge, not a switch to Java/Kotlin application logic. Build, emulator, lifecycle, security and physical-device tests are still required before production use.

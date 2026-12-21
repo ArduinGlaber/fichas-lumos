@@ -54,6 +54,22 @@ jobs:
           cp "$SRC/reconstruction/NEW_CLIENT_FEATURE.md" reconstruction/
           cp "$SRC/RECOVERY_STATUS.md" RECOVERY_STATUS.md
           cp "$SRC/scripts/build_private_tar.py" scripts/build_private_tar.py
+          # Una instalación limpia puede empezar legítimamente sin clientes:
+          # no se debe bloquear la interfaz ni ocultar los controles de alta/importación.
+          python - <<'PY'
+          from pathlib import Path
+          for name in ("index.html", "python/index.html"):
+              p = Path(name)
+              text = p.read_text(encoding="utf-8")
+              old = "    if (!clientes.length) throw new Error('sin clientes');\n"
+              if old not in text:
+                  raise SystemExit(f"No se encontró la guardia de lista vacía en {name}")
+              p.write_text(text.replace(old, ""), encoding="utf-8")
+          PY
+          if grep -Fq "if (!clientes.length) throw new Error('sin clientes')" index.html python/index.html; then
+            echo 'La guardia incorrecta para la base vacía sigue presente.' >&2
+            exit 1
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add python/main.py python/estudio.py python/sitecustomize.py python/index.html index.html python/tests/ reconstruction/NEW_CLIENT_FEATURE.md RECOVERY_STATUS.md scripts/build_private_tar.py

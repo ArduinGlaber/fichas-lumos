@@ -27,8 +27,15 @@ jobs:
       - name: Descargar paquete público de Drive
         run: |
           python3 -m pip install --user gdown
-          "$HOME/.local/bin/gdown" "https://drive.google.com/uc?id=1Ac_KqZqek7VhFyEcvc17vrFKeuTg1GcZ" -O /tmp/lumos-recovery-package
+          if ! "$HOME/.local/bin/gdown" "https://drive.google.com/uc?id=1Ac_KqZqek7VhFyEcvc17vrFKeuTg1GcZ" -O /tmp/lumos-recovery-package; then
+            rm -f /tmp/lumos-recovery-package
+            curl -fL --retry 2 "https://drive.usercontent.google.com/download?id=1Ac_KqZqek7VhFyEcvc17vrFKeuTg1GcZ&export=download&confirm=t" -o /tmp/lumos-recovery-package
+          fi
           test -s /tmp/lumos-recovery-package
+          if head -c 256 /tmp/lumos-recovery-package | grep -qiE '<!doctype html|<html'; then
+            echo "Drive devolvió una página HTML en vez del archivo. Revisa el acceso de descarga pública."
+            exit 1
+          fi
 
       - name: Extraer únicamente archivos .pyc
         shell: bash

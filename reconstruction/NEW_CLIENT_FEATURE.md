@@ -58,3 +58,21 @@ Decisión de arquitectura: **los datos reales no se empaquetan dentro del APK**.
 - Exportar e importar y comprobar que se conservan IDs, campos, estados, estudios y asociaciones.
 - Restaurar ZIP de fotos/planos después de importar la base y comprobar que los adjuntos vuelven a enlazarse con los clientes correctos.
 - Instalación limpia sin datos: la app debe abrir y ofrecer importación, no fallar por ausencia de `clientes.json`.
+
+
+## Implementación candidata actualizada — 2026-12-21
+
+Se implementó en el conjunto de trabajo local el flujo separado de importación/exportación:
+
+- `GET /exportar-clientes`: descarga la base activa como JSON con nombre fechado y `Content-Disposition: attachment`.
+- `POST /importar-clientes`: admite JSON de hasta 5 MB, valida la lista, exige IDs válidos y únicos y conserva los campos e IDs importados.
+- Si ya hay clientes, el backend exige la cabecera explícita `X-Confirmar-Reemplazo: true`; el frontend muestra el recuento que será sustituido.
+- La importación se rechaza con HTTP 409 si hay cambios locales pendientes de sincronizar.
+- El guardado usa el reemplazo atómico existente (`guardar_datos`) bajo `_BLOQUEO`; los errores de validación no modifican la base.
+- Se permite importar una lista vacía y el backend arranca con `{"clientes": []}` si no existe archivo embebido.
+- La interfaz ofrece botones separados «Importar clientes (JSON)» y «Exportar clientes (JSON)».
+- El ZIP de fotos/planos sigue siendo una operación independiente; el texto de la app indica importar primero el JSON y después restaurar el ZIP.
+
+Pruebas nuevas: roundtrip import/export, confirmación obligatoria, IDs conservados, JSON inválido, IDs duplicados, estado sin mutación tras rechazo y bloqueo por sincronización pendiente. Las tres pruebas nuevas pasan. También pasan 44 pruebas focalizadas de alta, edición, frontend, adjuntos, sincronización y concurrencia.
+
+La implementación todavía necesita prueba interactiva en Android WebView y una APK reconstruida. El código actualizado está en el paquete local de trabajo; no se ha incorporado todavía a esta rama porque el entorno de ejecución no dispone de una vía de transferencia de archivos hacia GitHub para esos archivos fuente.

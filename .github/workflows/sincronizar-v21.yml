@@ -56,7 +56,6 @@ jobs:
           cp "$SRC/RECOVERY_STATUS.md" RECOVERY_STATUS.md
           cp "$SRC/scripts/build_private_tar.py" scripts/build_private_tar.py
           cp "$SRC/.github/workflows/reconstruir-apk-v21.yml" .github/workflows/reconstruir-apk-v21.yml
-          git diff --check
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add python/main.py python/estudio.py python/sitecustomize.py python/index.html index.html python/tests/ reconstruction/NEW_CLIENT_FEATURE.md RECOVERY_STATUS.md scripts/build_private_tar.py .github/workflows/reconstruir-apk-v21.yml

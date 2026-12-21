@@ -99,40 +99,49 @@ jobs:
           PY
 
       - name: Preparar herramientas de descompilación
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential cmake git
-          git clone --depth 1 https://github.com/zrax/pycdc.git /tmp/pycdc
-          cmake -S /tmp/pycdc -B /tmp/pycdc/build
-          cmake --build /tmp/pycdc/build --parallel 2
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Instalar pycdc con soporte para Python moderno
+        run: cargo install pycdc
 
       - name: Descompilar bytecode
         shell: bash
         run: |
-          set -euo pipefail
-          PYCDC="$(find /tmp/pycdc/build -type f -name pycdc -perm -111 | head -n 1)"
-          PYCDAS="$(find /tmp/pycdc/build -type f -name pycdas -perm -111 | head -n 1 || true)"
-          test -n "$PYCDC"
+          set -uo pipefail
+          command -v pycdc
           while IFS= read -r -d '' file; do
             rel="${file#/tmp/lumos-pyc/}"
             stem="${rel%.pyc}"
             mkdir -p "recovery-output/source/$(dirname "$stem")" "recovery-output/disassembly/$(dirname "$stem")"
-            "$PYCDC" "$file" > "recovery-output/source/${stem}.py" 2> "recovery-output/logs/${stem//\//_}.pycdc.log" || true
-            if [[ -n "$PYCDAS" ]]; then
-              "$PYCDAS" "$file" > "recovery-output/disassembly/${stem}.asm" 2> "recovery-output/logs/${stem//\//_}.pycdas.log" || true
+            src="recovery-output/source/${stem}.py"
+            dis="recovery-output/disassembly/${stem}.dis"
+            src_log="recovery-output/logs/${stem//\//_}.pycdc.log"
+            dis_log="recovery-output/logs/${stem//\//_}.dis.log"
+            if pycdc "$file" > "$src" 2> "$src_log" && [[ -s "$src" ]]; then
+              echo "OK source: $rel"
+            else
+              rm -f "$src"
+              echo "ERROR source: $rel" | tee -a recovery-output/ERRORES.txt
+            fi
+            if pycdc dis "$file" > "$dis" 2> "$dis_log" && [[ -s "$dis" ]]; then
+              echo "OK disassembly: $rel"
+            else
+              rm -f "$dis"
+              echo "ERROR disassembly: $rel" | tee -a recovery-output/ERRORES.txt
             fi
           done < <(find /tmp/lumos-pyc -type f -name '*.pyc' -print0)
           {
             echo "# Informe de recuperación"
             echo
             echo "- Entrada: paquete público de Google Drive."
-            echo "- Herramienta: pycdc/pycdas."
-            echo "- La salida puede ser parcial según la versión de Python."
-            echo "- Se extrajeron exclusivamente archivos .pyc."
+            echo "- Herramienta: pycdc-rs (Rust), con soporte para Python 2.0–3.15."
+            echo "- La salida debe revisarse antes de considerarse código ejecutable."
             echo "- Bytecode encontrado: $(find /tmp/lumos-pyc -type f -name '*.pyc' | wc -l)"
-            echo "- Fuentes generadas: $(find recovery-output/source -type f -name '*.py' | wc -l)"
+            echo "- Fuentes no vacías: $(find recovery-output/source -type f -name '*.py' -size +0c | wc -l)"
+            echo "- Desensamblados no vacíos: $(find recovery-output/disassembly -type f -size +0c | wc -l)"
+            echo "- Errores: $(test -f recovery-output/ERRORES.txt && wc -l < recovery-output/ERRORES.txt || echo 0)"
           } > recovery-output/INFORME.md
-
+          test "$(find recovery-output/source -type f -name '*.py' -size +0c | wc -l)" -gt 0
       - name: Publicar resultados recuperados
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_results == true }}
         uses: actions/upload-artifact@v4

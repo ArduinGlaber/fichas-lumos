@@ -49,3 +49,14 @@ No incorporar el antiguo `private.tar` ni datos reales a GitHub, fixtures o arte
 - Por seguridad, no publica APK ni artifacts: el APK original contiene `private.tar` con información privada. Los archivos temporales y la clave efímera se eliminan al finalizar.
 - Esta comprobación valida la cadena Android de recompilación; **no** genera todavía la APK reconstruida con el código recuperado. Falta integrar el conjunto de fuentes candidatas y reconstruir el paquete privado saneado compatible con el cargador original.
 - La firma de prueba es desechable. La futura APK de prueba tendrá una clave nueva de distribución, que se guardará en GitHub Actions Secrets y no en el repositorio.
+
+## Pipeline Android sin auditorías repetidas (2026-12-21)
+
+- El workflow anterior se sustituyó: ya no descarga el APK original, no vuelve a descompilarlo ni repite la detección de Python 3.14.
+- Ahora consume los artifacts ya generados: base Android saneada del run `50842241589` y fuentes de recuperación del run `50827924290`.
+- Comprueba que la base no contiene `private.tar` ni `clientes.json`.
+- El pipeline se detiene deliberadamente si falta `python/private.tar` reconstruido. No reutiliza el TAR original ni fabrica uno incompleto.
+- **Estado real:** todavía no compila ni publica APK. El repositorio no contiene aún el paquete privado reconstruido; también falta consolidar las fuentes candidatas corregidas y el frontend dentro de una entrada reproducible del build.
+- La base Android saneada es un artifact temporal con vencimiento; debe incorporarse a un almacenamiento de build duradero antes de depender de ella a largo plazo.
+- Se mantiene la rama `recovery/preserve-bytecode`; `main` no se modifica.
+

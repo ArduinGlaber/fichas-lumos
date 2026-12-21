@@ -16,7 +16,7 @@ SPEC.loader.exec_module(generator)
 
 class GeneratorTests(unittest.TestCase):
     def test_generator_refuses_non_web_python_adapter(self):
-        contract = {"target": {"stack": "python-kivy", "backend": "python", "frontend": "kivy"}}
+        contract = {"brief": {"user_goal": "Create local field notes"}, "requirements": [{"description": "Create and edit notes"}], "target": {"stack": "python-kivy", "backend": "python", "frontend": "kivy"}}
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaisesRegex(ValueError, "supports only"):
                 generator.generate(contract, Path(temp) / "output")
@@ -28,7 +28,7 @@ class GeneratorTests(unittest.TestCase):
                 generator.generate(contract, Path(temp) / "output")
 
     def test_generator_requires_python_and_web_frontend(self):
-        contract = {"target": {"stack": "auto", "backend": "none", "frontend": "html-css-js"}}
+        contract = {"brief": {"user_goal": "Create local field notes"}, "requirements": [{"description": "Create and edit notes"}], "target": {"stack": "auto", "backend": "none", "frontend": "html-css-js"}}
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaisesRegex(ValueError, "requires Python"):
                 generator.generate(contract, Path(temp) / "output")

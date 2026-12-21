@@ -48,14 +48,14 @@ def handler(store):
    except (ValueError,json.JSONDecodeError) as e:return self.reply({'error':str(e)},400)
   def do_PUT(self):
    import re
-   m=re.fullmatch(r'/api/notes/(\\d+)',urlparse(self.path).path)
+   m=re.fullmatch(r'/api/notes/(\d+)',urlparse(self.path).path)
    if not m:return self.send_error(404)
    try:x=self.body();return self.reply(store.save(x.get('title',''),x.get('body',''),int(m.group(1))))
    except KeyError:return self.reply({'error':'Not found'},404)
    except (ValueError,json.JSONDecodeError) as e:return self.reply({'error':str(e)},400)
   def do_DELETE(self):
    import re
-   m=re.fullmatch(r'/api/notes/(\\d+)',urlparse(self.path).path)
+   m=re.fullmatch(r'/api/notes/(\d+)',urlparse(self.path).path)
    if not m:return self.send_error(404)
    try:store.delete(m.group(1));return self.reply({'deleted':True})
    except KeyError:return self.reply({'error':'Not found'},404)
@@ -84,7 +84,7 @@ def generate(contract,out):
  if out.exists() and any(out.iterdir()):raise ValueError(f'Output directory is not empty: {out}')
  out.mkdir(parents=True,exist_ok=True);(out/'web').mkdir();(out/'tests').mkdir()
  (out/'app.py').write_text(APP);(out/'web/index.html').write_text(HTML.replace('{{NAME}}',contract['project']['name']));(out/'web/style.css').write_text(CSS);(out/'web/app.js').write_text(JS)
- (out/'project-spec.json').write_text(json.dumps(contract,indent=2,ensure_ascii=False)+'\\n')
+ (out/'project-spec.json').write_text(json.dumps(contract,indent=2,ensure_ascii=False)+'\n')
  (out/'README.md').write_text('# '+contract['project']['name']+'\\n\\nRun python app.py and open http://127.0.0.1:8000. Python standard library only; data is stored in data/app.sqlite3. This is a runnable source scaffold, not an Android APK. Android packaging and device validation remain separate gates.\\n')
  (out/'tests/test_app.py').write_text("""import tempfile,unittest
 from pathlib import Path

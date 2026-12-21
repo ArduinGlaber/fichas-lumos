@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [recovery/preserve-bytecode, feature/android-emulator-redmi10]
-    paths: ['.github/workflows/sincronizar-v21.yml']
+    paths: ['.github/workflows/sincronizar-v21.yml', 'scripts/android-emulator-smoke.sh']
 
 permissions:
   contents: write

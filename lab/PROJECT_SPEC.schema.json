@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://lumos.invalid/schemas/project-spec-v1.json",
   "title": "Lumos Application Project Contract",
-  "description": "Canonical contract produced from a natural-language application brief.",
+  "description": "Canonical contract produced from a natural-language application brief; Python-first defaults.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "project", "brief", "target", "requirements", "acceptance", "privacy"],
@@ -28,9 +28,11 @@
     "target": {
       "type": "object", "additionalProperties": false, "required": ["platform", "application_type", "stack"],
       "properties": {
-        "platform": {"enum": ["android"]},
-        "application_type": {"enum": ["mobile"]},
-        "stack": {"enum": ["auto", "kotlin-compose", "flutter", "python-kivy"]},
+        "platform": {"enum": ["android", "web", "desktop"]},
+        "application_type": {"enum": ["mobile", "web", "desktop"]},
+        "stack": {"enum": ["auto", "python-webview", "python-kivy", "python-beeware", "kotlin-compose", "flutter"]},
+        "frontend": {"enum": ["html-css-js", "kivy", "native", "auto"], "default": "html-css-js"},
+        "backend": {"enum": ["python", "none"], "default": "python"},
         "min_android_api": {"type": "integer", "minimum": 23, "maximum": 36}
       }
     },
@@ -69,7 +71,7 @@
     "delivery": {
       "type": "object", "additionalProperties": false,
       "properties": {
-        "artifacts": {"type": "array", "items": {"enum": ["apk", "source-archive", "test-report", "build-evidence"]}},
+        "artifacts": {"type": "array", "items": {"enum": ["apk", "web-archive", "source-archive", "test-report", "build-evidence"]}},
         "release_to_production": {"const": false}
       }
     }

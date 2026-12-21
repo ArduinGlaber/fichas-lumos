@@ -86,18 +86,32 @@ def generate(contract,out):
  (out/'app.py').write_text(APP);(out/'web/index.html').write_text(HTML.replace('{{NAME}}',contract['project']['name']));(out/'web/style.css').write_text(CSS);(out/'web/app.js').write_text(JS)
  (out/'project-spec.json').write_text(json.dumps(contract,indent=2,ensure_ascii=False)+'\n')
  (out/'README.md').write_text('# '+contract['project']['name']+'\\n\\nRun python app.py and open http://127.0.0.1:8000. Python standard library only; data is stored in data/app.sqlite3. This is a runnable source scaffold, not an Android APK. Android packaging and device validation remain separate gates.\\n')
- (out/'tests/test_app.py').write_text("""import tempfile,unittest
+ (out/'tests/test_app.py').write_text("""import json,tempfile,threading,unittest
+from http.server import HTTPServer
 from pathlib import Path
-from app import NoteStore
+from urllib.request import Request,urlopen
+from urllib.error import HTTPError
+from app import NoteStore,handler
 class Tests(unittest.TestCase):
- def setUp(self):self.tmp=tempfile.TemporaryDirectory();self.s=NoteStore(Path(self.tmp.name)/'db')
- def tearDown(self):self.tmp.cleanup()
- def test_crud_search(self):
-  n=self.s.save('Trip','North trail');self.assertEqual(self.s.list('trail')[0]['id'],n['id'])
-  n=self.s.save('Trip revised','South trail',n['id']);self.assertEqual(n['title'],'Trip revised')
-  self.s.delete(n['id']);self.assertEqual(self.s.list(),[])
- def test_blank(self):
-  with self.assertRaises(ValueError):self.s.save(' ')
+ def setUp(self):
+  self.tmp=tempfile.TemporaryDirectory();self.store=NoteStore(Path(self.tmp.name)/'db')
+  self.server=HTTPServer(('127.0.0.1',0),handler(self.store));self.thread=threading.Thread(target=self.server.serve_forever,daemon=True);self.thread.start()
+  self.base='http://127.0.0.1:'+str(self.server.server_port)
+ def tearDown(self):
+  self.server.shutdown();self.server.server_close();self.thread.join();self.tmp.cleanup()
+ def call(self,path,method='GET',data=None):
+  raw=None if data is None else json.dumps(data).encode()
+  req=Request(self.base+path,data=raw,method=method,headers={'Content-Type':'application/json'})
+  with urlopen(req) as response:return response.status,response.read()
+ def test_http_crud_and_frontend(self):
+  status,html=self.call('/');self.assertEqual(status,200);self.assertIn(b'<html',html)
+  status,body=self.call('/api/notes','POST',{'title':'Trip','body':'North trail'});self.assertEqual(status,201);item=json.loads(body)
+  self.assertEqual(json.loads(self.call('/api/notes?q=trail')[1])[0]['id'],item['id'])
+  self.call('/api/notes/'+str(item['id']),'PUT',{'title':'Edited','body':'South'})
+  self.assertEqual(json.loads(self.call('/api/notes')[1])[0]['title'],'Edited')
+  self.call('/api/notes/'+str(item['id']),'DELETE');self.assertEqual(json.loads(self.call('/api/notes')[1]),[])
+ def test_store_rejects_blank_title(self):
+  with self.assertRaises(ValueError):self.store.save(' ')
 if __name__=='__main__':unittest.main()
 """)
 def main():

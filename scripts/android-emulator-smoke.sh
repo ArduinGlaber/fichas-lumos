@@ -6,6 +6,16 @@ PACKAGE="org.arudinglaber.fichaslumos"
 EVIDENCE="${RUNNER_TEMP:-/tmp}/lumos-emulator-evidence"
 mkdir -p "$EVIDENCE"
 
+# macOS no incluye GNU timeout; Perl aporta alarm() sin instalar paquetes.
+if ! command -v timeout >/dev/null 2>&1; then
+  timeout() {
+    local duration="$1"
+    shift
+    duration="${duration%s}"
+    perl -e 'my $seconds = shift; alarm($seconds); exec @ARGV or die $!;' "$duration" "$@"
+  }
+fi
+
 capture_diagnostics() {
   set +e
   timeout 15s adb devices -l > "$EVIDENCE/adb-devices.txt" 2>&1

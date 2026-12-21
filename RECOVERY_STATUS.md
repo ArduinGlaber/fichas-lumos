@@ -60,3 +60,4 @@ No incorporar el antiguo `private.tar` ni datos reales a GitHub, fixtures o arte
 - La base Android saneada es un artifact temporal con vencimiento; debe incorporarse a un almacenamiento de build duradero antes de depender de ella a largo plazo.
 - Se mantiene la rama `recovery/preserve-bytecode`; `main` no se modifica.
 
+- Primera ejecución del nuevo flujo: [run 50855995887](https://github.com/ArduinGlaber/fichas-lumos/actions/runs/50855995887). Descargó correctamente ambos artifacts y verificó la base Android saneada; se detuvo en la barrera prevista al no existir `python/private.tar` reconstruido. No descargó ni descompiló el APK original.

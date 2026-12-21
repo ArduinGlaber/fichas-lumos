@@ -61,3 +61,13 @@ No incorporar el antiguo `private.tar` ni datos reales a GitHub, fixtures o arte
 - Se mantiene la rama `recovery/preserve-bytecode`; `main` no se modifica.
 
 - Primera ejecución del nuevo flujo: [run 50855995887](https://github.com/ArduinGlaber/fichas-lumos/actions/runs/50855995887). Descargó correctamente ambos artifacts y verificó la base Android saneada; se detuvo en la barrera prevista al no existir `python/private.tar` reconstruido. No descargó ni descompiló el APK original.
+
+## Migración de datos de clientes (decisión del propietario)
+
+- La nueva versión se distribuirá sin datos reales. La base de clientes se cargará desde un archivo externo exportado por una versión anterior.
+- El candidato recuperado ya contiene selector de JSON y envío a `POST /actualizar` para cargar la base completa.
+- También existe respaldo ZIP separado con `meta.json` y adjuntos `fotos/<id>/` y `planos/<id>/`; su restauración no sustituye por sí sola la base JSON completa.
+- La nueva instalación debe arrancar sin datos y ofrecer importar el JSON. Se requiere además exportación explícita de la base actual.
+- La importación no debe sobrescribir silenciosamente una base existente ni ejecutarse si hay cambios locales pendientes; debe validar IDs/estructura y pedir confirmación.
+- Se documentó el flujo y las pruebas de aceptación en `reconstruction/NEW_CLIENT_FEATURE.md`.
+- Los datos reales permanecerán fuera del repositorio, del APK y de los artifacts públicos. El usuario los cargará desde archivos externos en el dispositivo.

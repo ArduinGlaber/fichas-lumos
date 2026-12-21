@@ -23,7 +23,8 @@ class ProjectContractTests(unittest.TestCase):
 
     def test_plan_is_explicitly_not_generation_ready(self):
         plan = validate_project.build_plan(self.project)
-        self.assertEqual(plan["status"], "contract_validated")
+        self.assertEqual(plan["status"], "source_generation_available")
+        self.assertTrue(plan["source_generation_ready"])
         self.assertFalse(plan["generation_ready"])
         self.assertIn("generate_application_source", plan["planned_stages"])
 

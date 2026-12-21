@@ -117,3 +117,21 @@ Archivos reparados solo en la copia local:
 - `source/reconstruccion/recovery/bytecode/tests/test_descargar_json.py`
 
 Siguiente prioridad: reconstruir las aserciones omitidas de los tests de SSL y pasar a `test_editar_cliente.py` y los flujos de persistencia, manteniendo las mismas reglas de evidencia. No se ha incorporado ningún cambio de código a `main`.
+
+
+## Corrección de interpretación: pruebas de edición
+
+Al inspeccionar directamente el bytecode del run 7, se comprobó que las funciones de `tests/test_editar_cliente.pyc` ejecutan peticiones y preparan datos, pero no contienen instrucciones de aserción. Por tanto, una ejecución «passed» de ese archivo solo acredita que el flujo no lanzó una excepción; no verifica códigos HTTP, contenido JSON ni persistencia. No se debe tratar como prueba funcional.
+
+El mismo criterio obliga a matizar el resultado anterior de 14 pruebas de descarga: esos tests también deben considerarse pruebas de humo cuando no contienen aserciones en el bytecode. El número de casos ejecutados no equivale a cobertura de comportamiento.
+
+## Hallazgos del run 7: edición y validación de clientes
+
+El desensamblado de `Handler._editar_cliente` permite identificar dos errores concretos de la salida de pycdc:
+
+1. Para `pendientes` y `trabajos`, el bytecode acepta una lista cuyos elementos sean texto o diccionarios; rechaza los demás tipos; convierte cada elemento mediante `_texto_linea` y elimina resultados vacíos. La fuente descompilada contiene un `return` incondicional que rechazaría incluso listas válidas.
+2. La lógica de campos editables, estados, prioridad y pares de `instalado`/`documentos` se conserva en el bytecode y puede reconstruirse con alta confianza.
+
+También se detectó un defecto equivalente en `validar_datos`: el bytecode solo rechaza `fotos` cuando no es una lista o cuando contiene elementos que no son cadenas. La fuente de pycdc dejó el `raise ValueError` incondicional dentro del bloque, por lo que rechazaría cualquier cliente que incluya el campo `fotos`, incluso con una lista válida.
+
+Se corrigieron ambos bloques únicamente en la copia de trabajo extraída en `/mnt/data/lumos-run7/source/`. Aún no se han sometido a una batería independiente de integración ni se han enviado a GitHub. El repositorio y la rama principal permanecen sin cambios por esta fase.

@@ -81,6 +81,11 @@ $('#cancel').onclick=reset;$('#search').oninput=()=>refresh().catch(x=>$('#statu
 $('#notes').onclick=async e=>{try{let a=e.target.closest('[data-edit]'),d=e.target.closest('[data-del]');if(a){let n=(await api('/api/notes')).find(x=>x.id===+a.dataset.edit);editing=n.id;$('#title').value=n.title;$('#body').value=n.body;$('#cancel').hidden=false}else if(d){await api('/api/notes/'+d.dataset.del,{method:'DELETE'});await refresh()}}catch(x){$('#status').textContent=x.message}};refresh().catch(x=>$('#status').textContent=x.message);
 """
 def generate(contract,out):
+ target=contract["target"]
+ if target.get("stack","auto") not in ("auto","python-webview"):
+  raise ValueError("This generator supports only auto or python-webview stacks.")
+ if target.get("backend","python") != "python" or target.get("frontend","html-css-js") not in ("html-css-js","auto"):
+  raise ValueError("This generator requires Python logic and an HTML/CSS/JS frontend.")
  if out.exists() and any(out.iterdir()):raise ValueError(f'Output directory is not empty: {out}')
  out.mkdir(parents=True,exist_ok=True);(out/'web').mkdir();(out/'tests').mkdir()
  (out/'app.py').write_text(APP);(out/'web/index.html').write_text(HTML.replace('{{NAME}}',contract['project']['name']));(out/'web/style.css').write_text(CSS);(out/'web/app.js').write_text(JS)

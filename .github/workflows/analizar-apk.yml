@@ -1,6 +1,10 @@
 name: Analizar APK de Fichas Lumos
 
 on:
+  push:
+    branches: [recovery/preserve-bytecode]
+    paths:
+      - ".github/workflows/analizar-apk.yml"
   workflow_dispatch:
     inputs:
       publish_analysis:
@@ -59,7 +63,7 @@ jobs:
           rm -f /tmp/fichas-lumos.apk
 
       - name: Publicar análisis
-        if: ${{ inputs.publish_analysis == true }}
+        if: ${{ github.event_name == 'push' || inputs.publish_analysis == true }}
         uses: actions/upload-artifact@v4
         with:
           name: fichas-lumos-apk-analysis

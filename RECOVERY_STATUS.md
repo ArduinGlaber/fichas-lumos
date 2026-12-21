@@ -90,3 +90,8 @@ No incorporar el antiguo `private.tar` ni datos reales a GitHub, fixtures o arte
 - Paquete local actualizado: `lumos-recovery-working-set-v21.zip`, SHA-256 `8822bd403623e5a6458d30ea01da7dc1f4d199c122dae592fb7d354a4063b272`. El paquete no contiene el `private.tar` original ni datos reales.
 
 - El paquete v21 ya no incluye `python/clientes.json` en el directorio de ejecución: la app inicia vacía. El fixture sintético quedó en `python/tests/fixtures/` y `conftest.py` lo instala solo durante pytest y lo retira al terminar.
+
+- Paquete de trabajo ampliado con el workflow `.github/workflows/reconstruir-apk-v21.yml`, el empaquetador CPython 3.14 `scripts/build_private_tar.py` y `python/sitecustomize.py`. El TAR coloca `main.pyc` directamente en la raíz de `files/app`, que es donde el cargador busca el punto de entrada.
+- Regresiones focalizadas ejecutadas individualmente: **166 aprobadas**. Se excluyó deliberadamente `test_descargar_json.py`, que conserva aserciones defectuosas del proceso de descompilación.
+- Paquete actualizado: `lumos-recovery-working-set-v21.zip`, SHA-256 `4df1063c51adf2ed894bb16e4e7a52afacee123f4f1e350048af8dcfa268a2fe`. Solo conserva el fixture sintético de `python/tests/fixtures/clientes.json`; no incluye bases reales, adjuntos ni `private.tar` original.
+- La integración de fuentes en GitHub sigue siendo el bloqueo externo: no hay conectividad de red desde este entorno para hacer push. El script incluido sincroniza todos los tests, fuentes y workflow en la rama recovery, y deja explícito el comando de push.

@@ -89,3 +89,14 @@ La comparación de `main.py` con el objeto de código `_descargar_bloques` en el
 - La fuente descompilada no devuelve ese contenido, contiene bloques `pass` donde el bytecode demuestra operaciones reales y marca el progreso como terminado demasiado pronto. Por tanto, no es apta para descargar JSON, APK ni otros archivos.
 
 Este método debe reconstruirse directamente desde el desensamblado y probarse con respuestas HTTP simuladas, incluyendo Content-Length ausente/incorrecto, límite excedido, error HTTP y respuesta vacía. Se añade a la lista de funciones críticas junto con `_reintentar`.
+
+
+## Hallazgo adicional: pruebas descompiladas también están dañadas
+
+Se reconstruyó localmente `_descargar_bloques` a partir del desensamblado. La prueba `tests/test_descargar_progreso.py` pasa: 6/6.
+
+La ejecución conjunta con `tests/test_descargar_json.py` produjo 5 fallos, pero la inspección de la propia fuente descompilada mostró que esos tests están corruptos: tras capturar una excepción esperada con `except ValueError: pass`, ejecutan incondicionalmente `raise AssertionError(...) `. Por tanto, no constituyen evidencia válida de que `descargar_json` esté fallando; sus bytecodes originales deben ser usados para recuperar las aserciones reales antes de confiar en esa suite.
+
+La reconstrucción local de `_descargar_bloques` respeta el flujo observado en el bytecode: mantiene abierto el response context durante la lectura, convierte Content-Length con fallback a None, actualiza progreso por bloque, impone `max_bytes`, une y devuelve los bytes, convierte HTTPError a ValueError y marca `hecho` en finally. No se ha subido aún como reemplazo de `main.py`.
+
+**Siguiente paso técnico:** reconstruir los tests de descarga desde sus bytecodes y crear pruebas independientes nuevas para el método reparado; después continuar con las funciones de persistencia/edición de clientes. Los fallos de tests generados por pycdc se etiquetarán como inconclusos hasta recuperar su lógica original.

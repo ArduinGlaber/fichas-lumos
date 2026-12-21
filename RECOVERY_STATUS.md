@@ -84,3 +84,7 @@ No incorporar el antiguo `private.tar` ni datos reales a GitHub, fixtures o arte
 - Pruebas por archivo: 166 aprobadas en los módulos vigentes, incluidas 3 nuevas de import/export y 63 de estudio energético. Las suites de prueba se ejecutan por módulo porque algunos fixtures recuperados dejan hilos HTTP activos y una ejecución monolítica excede el tiempo límite.
 - No se ha reconstruido APK ni se ha probado en dispositivo. En este entorno no están disponibles Apktool, Android SDK/build-tools ni CPython 3.14.
 - Los cambios fuente completos permanecen en el paquete de trabajo local; este commit actualiza documentación solamente. No se modifica `main`.
+
+
+- Prueba adicional de migración: confirma que importar JSON elimina metadata/adjuntos locales antiguos y que restaurar después el ZIP vuelve a asociar archivos mediante el ID original. Las 3 pruebas de import/export pasan.
+- Paquete local actualizado: `lumos-recovery-working-set-v21.zip`, SHA-256 `e4a77cbe57c1ec623591d6653899dba6689c2c2ebe237acd26d8bab7bebc4869`. El paquete no contiene el `private.tar` original ni datos reales.

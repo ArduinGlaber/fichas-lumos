@@ -1014,7 +1014,6 @@
     return r.json();
   }).then(function (d) {
     clientes = d.clientes || [];
-    if (!clientes.length) throw new Error('sin clientes');
     lista('');
     // v19/S1: al abrir, si hay cambios sin subir, se reintentan solos.
     refrescarPendiente().then(function () {

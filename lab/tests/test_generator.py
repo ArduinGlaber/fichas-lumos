@@ -21,6 +21,12 @@ class GeneratorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "supports only"):
                 generator.generate(contract, Path(temp) / "output")
 
+    def test_generator_refuses_unrelated_application_domain(self):
+        contract = {"brief": {"user_goal": "Create a calculator"}, "requirements": [{"description": "Add two numbers"}], "target": {"stack": "auto", "backend": "python", "frontend": "html-css-js"}}
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaisesRegex(ValueError, "local note-taking"):
+                generator.generate(contract, Path(temp) / "output")
+
     def test_generator_requires_python_and_web_frontend(self):
         contract = {"target": {"stack": "auto", "backend": "none", "frontend": "html-css-js"}}
         with tempfile.TemporaryDirectory() as temp:

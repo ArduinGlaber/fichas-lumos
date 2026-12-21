@@ -56,17 +56,20 @@ jobs:
             echo "- Manifest decodificado: apk-analysis/decoded/AndroidManifest.xml"
             echo "- Recursos: apk-analysis/decoded/res/"
             echo "- Código Smali: apk-analysis/decoded/smali*/"
-            echo "- Assets: apk-analysis/decoded/assets/"
+            echo "- Assets públicos no sensibles: apk-analysis/decoded/assets/"
             echo
-            echo "El APK se analiza como referencia de interfaz y comportamiento. No se modifica ni se publica el APK original."
+            echo "El contenido privado embebido no se publica. El APK original tampoco se publica como artifact."
           } > apk-analysis/INFORME.md
+          # El APK contiene assets privados con datos reales de clientes y planos.
+          # Nunca incluir private.tar en un artifact público de Actions.
+          rm -f apk-analysis/decoded/assets/private.tar
           rm -f /tmp/fichas-lumos.apk
 
-      - name: Publicar análisis
+      - name: Publicar análisis saneado
         if: ${{ github.event_name == 'push' || inputs.publish_analysis == true }}
         uses: actions/upload-artifact@v4
         with:
-          name: fichas-lumos-apk-analysis
+          name: fichas-lumos-apk-analysis-sanitized
           path: apk-analysis/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7

@@ -1,62 +1,83 @@
-name: Verificar entorno de reconstrucción Android
+name: Preparar reconstrucción Android
 
 on:
   workflow_dispatch:
+    inputs:
+      android_run_id:
+        description: "Run que contiene la base Android saneada"
+        required: true
+        default: "50842241589"
+      recovery_run_id:
+        description: "Run que contiene la recuperación Python"
+        required: true
+        default: "50827924290"
   push:
     branches: [recovery/preserve-bytecode]
     paths:
       - ".github/workflows/verificar-entorno-android.yml"
+      - "android/**"
+      - "python/**"
+      - "index.html"
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
-  verificar:
+  preparar:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 20
     steps:
-      - name: Descargar repositorio
+      - name: Obtener fuentes del repositorio
         uses: actions/checkout@v4
 
-      - name: Instalar herramientas Android
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y apktool apksigner zipalign
+      - name: Descargar base Android saneada ya auditada
+        uses: actions/download-artifact@v4
+        with:
+          name: fichas-lumos-apk-analysis-sanitized
+          path: /tmp/lumos-android-base
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.android_run_id || '50842241589' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Descargar APK original solo para análisis temporal
-        env:
-          DRIVE_FILE_ID: 1xoACDKWFePIftnd64qpChM0e4GQ5jqQW
-        run: |
-          python3 -m pip install --user gdown
-          "$HOME/.local/bin/gdown" "https://drive.google.com/uc?id=$DRIVE_FILE_ID" -O /tmp/original.apk
-          test -s /tmp/original.apk
-          unzip -t /tmp/original.apk
+      - name: Descargar fuentes de recuperación existentes
+        uses: actions/download-artifact@v4
+        with:
+          name: fichas-lumos-recuperacion
+          path: /tmp/lumos-recovery-source
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.recovery_run_id || '50827924290' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Comprobar runtime, manifest y estructura del APK
+      - name: Verificar entradas saneadas y detener si falta el paquete reconstruido
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/lumos-decoded
-          apktool d -f /tmp/original.apk -o /tmp/lumos-decoded
-          grep -q 'org.arudinglaber.fichaslumos' /tmp/lumos-decoded/AndroidManifest.xml
-          test -f /tmp/lumos-decoded/lib/arm64-v8a/libpython3.14.so
-          test -f /tmp/lumos-decoded/assets/private.tar
-          echo "APKTOOL_VERSION=$(apktool --version)" >> "$GITHUB_ENV"
-          echo "PYTHON_RUNTIME=3.14" >> "$GITHUB_ENV"
-          echo "PACKAGE_ID=org.arudinglaber.fichaslumos" >> "$GITHUB_ENV"
-          echo "Se confirma el runtime Python 3.14 y el paquete Android esperado."
+          BASE=/tmp/lumos-android-base/decoded
+          test -s "$BASE/AndroidManifest.xml"
+          test -s "$BASE/apktool.yml"
+          test -s "$BASE/lib/arm64-v8a/libpython3.14.so"
+          test -s "$BASE/lib/arm64-v8a/libpybundle.so"
+          if find "$BASE" -name private.tar -o -name clientes.json | grep -q .; then
+            echo "::error::La base Android contiene archivos privados. Se cancela."
+            exit 1
+          fi
+          test -s /tmp/lumos-recovery-source/source/reconstruccion/recovery/bytecode/main.py || {
+            echo "::error::El artifact de recuperación no contiene main.py recuperado en la ruta esperada."
+            exit 1
+          }
+          test -s /tmp/lumos-recovery-source/source/reconstruccion/recovery/bytecode/estudio.py || {
+            echo "::error::El artifact de recuperación no contiene estudio.py recuperado."
+            exit 1
+          }
+          test -s python/private.tar || {
+            echo "::error::Falta python/private.tar saneado. No se fabricará un TAR incompleto ni se reutilizará el private.tar original con datos de clientes."
+            echo "::notice::Pendiente empaquetar el backend recuperado y el frontend validado en el formato esperado por Kivy."
+            exit 1
+          }
+          test -s python/private.tar
+          echo "Entradas saneadas presentes. La compilación Android podrá continuar cuando exista el private.tar reconstruido."
 
-      - name: Comprobar recompilación técnica sin publicar APK
-        run: |
-          set -euo pipefail
-          apktool b /tmp/lumos-decoded -o /tmp/lumos-rebuilt-unsigned.apk
-          zipalign -f -p 4 /tmp/lumos-rebuilt-unsigned.apk /tmp/lumos-rebuilt-aligned.apk
-          keytool -genkeypair -v -keystore /tmp/lumos-test.keystore -storepass changeit -keypass changeit -alias lumos-ci -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Lumos CI,O=Recovery,C=US"
-          apksigner sign --ks /tmp/lumos-test.keystore --ks-pass pass:changeit --key-pass pass:changeit --out /tmp/lumos-rebuilt-signed.apk /tmp/lumos-rebuilt-aligned.apk
-          apksigner verify --verbose /tmp/lumos-rebuilt-signed.apk
-          echo "Recompilación, alineación y firma de prueba completadas. Este APK contiene el paquete original y NO se publica."
-
-      - name: Eliminar todos los materiales temporales
+      - name: Limpiar materiales temporales
         if: always()
-        run: |
-          rm -rf /tmp/lumos-decoded /tmp/original.apk /tmp/lumos-rebuilt-unsigned.apk /tmp/lumos-rebuilt-aligned.apk /tmp/lumos-rebuilt-signed.apk /tmp/lumos-test.keystore
+        run: rm -rf /tmp/lumos-android-base /tmp/lumos-recovery-source

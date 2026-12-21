@@ -166,8 +166,48 @@ jobs:
           unzip -l /tmp/fichas-lumos-v21-test.apk | grep 'assets/private.tar'
           rm -f /tmp/lumos-test.keystore /tmp/fichas-lumos-unsigned.apk /tmp/fichas-lumos-aligned.apk /tmp/private.tar
 
-      # API 35 incluye traducción ABI para ejecutar la APK ARM64 en el AVD x86_64.
-      # No representa Android 11; la compatibilidad final con MIUI se valida en el Redmi.
+      - name: Publicar APK candidata para emulación
+        uses: actions/upload-artifact@v4
+        with:
+          name: fichas-lumos-v21-apk-candidate
+          path: /tmp/fichas-lumos-v21-test.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  android-emulator:
+    name: Emulación Android acelerada y validación de arranque
+    needs: sync-and-build
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout de la rama de trabajo
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Descargar APK candidata del mismo run
+        uses: actions/download-artifact@v4
+        with:
+          name: fichas-lumos-v21-apk-candidate
+          path: /tmp/lumos-candidate
+
+      - name: Preparar diagnóstico del runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/lumos-emulator-evidence"
+          uname -a > "${RUNNER_TEMP}/lumos-emulator-evidence/runner.txt"
+          sw_vers >> "${RUNNER_TEMP}/lumos-emulator-evidence/runner.txt"
+          sysctl -n machdep.cpu.brand_string >> "${RUNNER_TEMP}/lumos-emulator-evidence/runner.txt" 2>&1 || true
+
+      - name: Instalar GNU coreutils para límites de tiempo portables
+        run: |
+          brew install coreutils
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+
       - name: Emular instalación y arranque Android antes de publicar
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
@@ -183,7 +223,7 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          script: bash scripts/android-emulator-smoke.sh /tmp/fichas-lumos-v21-test.apk
+          script: bash scripts/android-emulator-smoke.sh /tmp/lumos-candidate/fichas-lumos-v21-test.apk
 
       - name: Publicar evidencias de emulación (también si falla)
         if: always()
@@ -194,10 +234,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Publicar APK de prueba
+      - name: Publicar APK de prueba solo tras superar emulación
         uses: actions/upload-artifact@v4
         with:
           name: fichas-lumos-v21-apk-test
-          path: /tmp/fichas-lumos-v21-test.apk
+          path: /tmp/lumos-candidate/fichas-lumos-v21-test.apk
           if-no-files-found: error
           retention-days: 7

@@ -135,3 +135,14 @@ El desensamblado de `Handler._editar_cliente` permite identificar dos errores co
 También se detectó un defecto equivalente en `validar_datos`: el bytecode solo rechaza `fotos` cuando no es una lista o cuando contiene elementos que no son cadenas. La fuente de pycdc dejó el `raise ValueError` incondicional dentro del bloque, por lo que rechazaría cualquier cliente que incluya el campo `fotos`, incluso con una lista válida.
 
 Se corrigieron ambos bloques únicamente en la copia de trabajo extraída en `/mnt/data/lumos-run7/source/`. Aún no se han sometido a una batería independiente de integración ni se han enviado a GitHub. El repositorio y la rama principal permanecen sin cambios por esta fase.
+
+
+## Validación independiente local: edición y fotos
+
+Tras reconstruir los dos bloques anteriores en la copia local:
+
+- `validar_datos`: 3 comprobaciones directas de fotos (lista válida, elemento no textual y valor que no es lista) dieron los resultados esperados.
+- `Handler._editar_cliente`: 4 comprobaciones directas (edición con texto y diccionario de fecha, lista con elemento inválido, intento de cambiar ID y campo desconocido) dieron los códigos/resultados esperados.
+- `main.py` pasa `py_compile`, pero aún emite el aviso de `_reintentar` que sigue pendiente de reparación en esta copia.
+
+Estos son tests independientes nuevos y focalizados, no la suite descompilada. No prueban todavía persistencia real en disco, el contrato completo de Drive ni la interfaz Android. El cambio permanece local y no se ha publicado como código de aplicación.

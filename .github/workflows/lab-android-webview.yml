@@ -39,6 +39,7 @@ jobs:
           set -euo pipefail
           python3 -m pip install --disable-pip-version-check 'jsonschema>=4.23,<5'
           python3 lab/engine/generate_web_python.py lab/examples/simple-field-notes.project.json --out "$RUNNER_TEMP/generated"
+          mkdir -p "$RUNNER_TEMP/android-app"
           cp -a lab/adapters/android-webview/template/. "$RUNNER_TEMP/android-app/"
           mkdir -p "$RUNNER_TEMP/android-app/app/src/main/python/web"
           cp -a "$RUNNER_TEMP/generated/web/." "$RUNNER_TEMP/android-app/app/src/main/python/web/"

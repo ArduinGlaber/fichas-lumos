@@ -48,6 +48,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/apk/lumos-python-webview-debug.apk"
           sha256sum "$RUNNER_TEMP/apk/lumos-python-webview-debug.apk" | tee "$RUNNER_TEMP/apk/SHA256SUMS.txt"
+      - name: Prepare KVM acceleration
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          ls -l /dev/kvm
       - name: Boot emulator and smoke test app launch
         uses: ReactiveCircus/android-emulator-runner@v2
         with:

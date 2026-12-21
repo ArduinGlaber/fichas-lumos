@@ -6,21 +6,22 @@ Rama: `recovery/preserve-bytecode`
 ## Resultado de esta iteración
 
 - Recuperados `main.py`, `estudio.py` y el frontend `index.html` como candidato local.
-- Corregidos manualmente bloques dañados por la descompilación: reintento de sincronización, descarga HTTP por bloques, filtrado de metadatos de planos y respuestas de error/limpieza al subir fotos y planos.
+- Corregidos manualmente bloques dañados por la descompilación: reintento de sincronización, descarga HTTP por bloques, filtrado de metadata de planos y respuestas de error/limpieza al subir fotos y planos.
 - Añadido `POST /clientes/nuevo`: genera ID en servidor, valida campos, conserva fichas existentes, guarda localmente y registra pendiente si Drive falla.
 - Añadido el formulario «Nuevo cliente»; tras guardar abre la ficha creada y muestra el estado de sincronización.
-- Protegida la operación completa de edición bajo `_BLOQUEO` para evitar sobrescritura por operaciones concurrentes.
+- Protegidas bajo `_BLOQUEO` la edición, el alta, la subida/eliminación de fotos y planos, la sustitución de datos, la restauración de respaldos y la aplicación de deltas para evitar pérdidas por escrituras concurrentes.
 - Conservado el bytecode original en el paquete de trabajo; el candidato no se declara equivalente al original al 100%.
 
 ## Pruebas
 
 - 63 pruebas de estudio energético: pasan.
-- 24 pruebas de alta y edición: pasan.
+- 10 pruebas independientes de alta y 14 de edición: pasan.
 - 2 pruebas estáticas de frontend: pasan; `node --check` pasa.
 - 3 pruebas de limpieza/metadata de fotos y planos: pasan.
+- 23 pruebas de deltas de esquemas y 2 pruebas de concurrencia Drive/edición: pasan.
 - 3 smoke checks independientes de descarga por bloques: pasan.
-- Conjunto focal combinado: **92 pruebas pasan**.
-- Se ejecutaron también módulos recuperados de regresión. Algunos completan sus aserciones pero no terminan limpiamente por hilos HTTP activos en fixtures descompilados. No se declara la suite completa aprobada.
+- Conjunto focal combinado: **117 pruebas pasan**.
+- Se ejecutaron además módulos recuperados de actualización, cobertura, configuración Drive, guardia y cola pendiente. Algunos imprimen resultados aprobados pero no terminan limpiamente por hilos HTTP activos en fixtures descompilados. No se declara la suite completa aprobada.
 - No se usa como evidencia `test_descargar_json.py` (aserciones recuperadas defectuosas) ni `test_generar_delta.py` (depende de un módulo ausente).
 
 ## Android

@@ -25,6 +25,7 @@ class ProjectContractTests(unittest.TestCase):
         plan = validate_project.build_plan(self.project)
         self.assertEqual(plan["status"], "source_generation_available")
         self.assertTrue(plan["source_generation_ready"])
+        self.assertEqual(plan["resolved_adapter"], "python-webview")
         self.assertFalse(plan["generation_ready"])
         self.assertIn("generate_python_web_source", plan["planned_stages"])
 

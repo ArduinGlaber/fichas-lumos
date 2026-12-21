@@ -7,7 +7,7 @@
     "assumptions": ["The first release stores notes locally on the device.", "Photo attachments remain private to the application."],
     "open_questions": ["Should notes later synchronize across devices?"]
   },
-  "target": {"platform": "android", "application_type": "mobile", "stack": "auto", "min_android_api": 30},
+  "target": {"platform": "android", "application_type": "mobile", "stack": "python-webview", "frontend": "html-css-js", "backend": "python", "min_android_api": 30},
   "requirements": [
     {"id": "NOTES-CRUD", "description": "Users can create, view, edit, and delete a note.", "kind": "functional", "priority": "P0"},
     {"id": "PHOTO-ATTACH", "description": "Users can attach one or more photos to a note.", "kind": "functional", "priority": "P1"},

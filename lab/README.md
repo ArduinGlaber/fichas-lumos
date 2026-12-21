@@ -1,33 +1,41 @@
 # Lumos Application Lab
 
-Isolated bootstrap for a reusable application-development laboratory. This directory is on the `lab/natural-language-app-builder` branch and is not part of the Fichas Lumos runtime.
+Isolated, reusable application-development laboratory. This branch is separate from the Fichas Lumos runtime.
 
 ## Capability order
 1. Natural-language brief → new application (primary objective).
-2. Existing source repository → understand, modify, test, rebuild.
+2. Existing source repository → inspect, modify, test, rebuild.
 3. APK → inspect and recover what is technically recoverable; document gaps.
 
-## First vertical slice
-Turn a general application brief into a machine-readable project contract, validate it, and publish a build-plan artifact through GitHub Actions. This is the control plane for future generation adapters; it does not yet claim to generate a complete app.
+## Default technology policy
+Python is the default application logic language. For interfaces, prefer HTML5, CSS3 and JavaScript so the UI remains familiar and maintainable. The Android adapter is selected per project:
+- `python-webview`: Python application/service with a bundled web frontend in an Android WebView (target architecture; packaging adapter still under development).
+- `python-kivy`: Python-native UI when a WebView is unsuitable.
+- `python-beeware`: evaluate when platform integration justifies it.
+- Kotlin/Java or Flutter are optional specialist adapters only when measurable requirements justify them.
 
-Android is the first target. Kotlin/Jetpack Compose is the default candidate for new native Android apps; Python/Kivy remains an important compatibility adapter because of Fichas Lumos.
+The lab must not imply that a scaffold or a passing contract test is an installable APK. Android packaging, emulator validation and physical-device acceptance are separate gates.
+
+## Current vertical slice
+A natural-language brief can be represented as a validated JSON project contract. The generator creates a runnable, maintainable Python + HTML/CSS/JS starter project and tests. This is a source-generation milestone, not yet an Android APK builder.
 
 ## Operating principles
 - ODD: Explore → resolve product uncertainty → size → RED/GREEN/REFACTOR → verify → record evidence.
 - Keep `main` untouched; integrate only through reviewed pull requests.
 - No real user/customer data, credentials, signing keys, or private APK payloads in source control or public artifacts.
-- Every build records source commit, toolchain, dependencies, artifact digest, and test evidence.
+- Record source commit, toolchain, dependencies, artifact digest, and test evidence.
 - Build success is not functional acceptance; use unit, integration, UI, emulator, and physical-device tests proportionally.
-- Graphify is part of Explore for structural work when available. If unavailable, record that limitation and use other inspection methods; never claim it ran when it did not.
+- Graphify is part of Explore for structural work when available. If unavailable, record that limitation; never claim it ran.
 
 ## Status
-- [x] Project contract schema v1.
+- [x] Project contract schema v1 (Python-first technology policy).
 - [x] Contract validator and automated tests.
 - [x] CI workflow to validate a brief and publish a build-plan artifact.
-- [ ] Natural-language brief → application source generator.
-- [ ] Android build adapters and reproducible APK pipeline.
-- [ ] UI/instrumentation test harness.
-- [ ] External-project adapter.
+- [x] First Python + HTML/CSS/JS source scaffold generator.
+- [x] Generated-project smoke tests in CI.
+- [ ] Android WebView packaging adapter and reproducible APK pipeline.
+- [ ] Android UI/instrumentation and emulator test harness for generated projects.
+- [ ] External-project modification adapter.
 - [ ] APK inspection/recovery adapter.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md).

@@ -57,3 +57,23 @@ El bytecode respalda esta forma para la respuesta final:
 El workflow se ha ajustado en la rama `recovery/preserve-bytecode` para incluir los `.pyc` originales dentro de `recovery-output/bytecode/` en el siguiente artefacto. Esto permitirá volver a descompilar con otra herramienta y recuperar módulos que falten sin depender de la primera salida de pycdc.
 
 No se debe etiquetar la app como reconstruida ni distribuir un APK hasta recuperar los módulos faltantes y superar las pruebas relevantes.
+
+
+## Actualización: auditoría del run 7
+
+- Run: [50827924290](https://github.com/ArduinGlaber/fichas-lumos/actions/runs/50827924290), completado con éxito.
+- Corrección importante respecto a la auditoría del run 6: el artefacto del run 7 sí conserva los 18 bytecodes originales en `bytecode/reconstruccion/recovery/bytecode/`, además de los 18 desensamblados.
+- Inventario de aplicación: `main.pyc` (106557 bytes), `estudio.pyc` (11498 bytes) y `sitecustomize.pyc` (400 bytes), junto con 15 bytecodes de pruebas.
+- Los 18 bytecodes tienen cabecera mágica `2b0e0d0a`, correspondiente a Python 3.14. El log de `main.py` confirma: `WARNING: decompilation incomplete (Python 3.14)`.
+- El desensamblado de `Handler._reintentar` confirma la respuesta final de cinco claves y la expresión `'drive_error': None if ok else motivo`. La reparación local de ese método coincide con el bytecode.
+- Al ejecutar la prueba focalizada sobre una copia local con esa reparación: 8 aprobadas y 2 fallidas. Los fallos observados fueron la ausencia de una petición registrada al relay falso y un HTTP 500 en `/clientes.json`. No se atribuyen todavía a `_reintentar`; deben rastrearse en los flujos originales de persistencia y relay.
+- El fuente reparado sigue siendo una copia local: no se ha incorporado al repositorio ni a `main`. El bytecode del artefacto permanece intacto.
+
+## Alcance y próximos pasos
+
+El usuario confirmó que la actualización modular por deltas fue abandonada y que `generar_delta_esquemas` puede quedar fuera del alcance funcional. Por tanto, `test_generar_delta.py` debe identificarse como obsoleto y aislarse de la validación vigente, sin borrar la evidencia ni reconstruir el módulo.
+
+1. Reconstruir las partes dañadas de `main.py` comparando cada bloque con su desensamblado, priorizando persistencia, edición de clientes, reintento de Drive y descarga.
+2. Aislar las pruebas de actualización modular obsoletas sin eliminarlas.
+3. Validar comportamiento con pruebas independientes cuando la fuente de tests descompilada esté incompleta.
+4. No generar ni publicar APK hasta superar las validaciones funcionales.

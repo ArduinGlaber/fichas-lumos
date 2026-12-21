@@ -34,7 +34,6 @@ jobs:
           test -s "$SRC/python/main.py"
           test -s "$SRC/python/estudio.py"
           test -s "$SRC/scripts/build_private_tar.py"
-          test -s "$SRC/.github/workflows/reconstruir-apk-v21.yml"
           # El fixture sintético python/tests/fixtures/clientes.json sí está permitido.
           if find "$SRC" -type f \( -name private.tar -o -name meta.json \) -print -quit | grep -q . || \
              find "$SRC" -type f -name clientes.json ! -path '*/tests/fixtures/*' -print -quit | grep -q .; then
@@ -45,7 +44,7 @@ jobs:
             echo 'El repositorio ya contiene python/clientes.json; se aborta para proteger datos.' >&2
             exit 1
           fi
-          mkdir -p python/tests/fixtures reconstruction scripts .github/workflows
+          mkdir -p python/tests/fixtures reconstruction scripts
           cp "$SRC/python/main.py" python/main.py
           cp "$SRC/python/estudio.py" python/estudio.py
           cp "$SRC/python/sitecustomize.py" python/sitecustomize.py
@@ -55,10 +54,9 @@ jobs:
           cp "$SRC/reconstruction/NEW_CLIENT_FEATURE.md" reconstruction/
           cp "$SRC/RECOVERY_STATUS.md" RECOVERY_STATUS.md
           cp "$SRC/scripts/build_private_tar.py" scripts/build_private_tar.py
-          cp "$SRC/.github/workflows/reconstruir-apk-v21.yml" .github/workflows/reconstruir-apk-v21.yml
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add python/main.py python/estudio.py python/sitecustomize.py python/index.html index.html python/tests/ reconstruction/NEW_CLIENT_FEATURE.md RECOVERY_STATUS.md scripts/build_private_tar.py .github/workflows/reconstruir-apk-v21.yml
+          git add python/main.py python/estudio.py python/sitecustomize.py python/index.html index.html python/tests/ reconstruction/NEW_CLIENT_FEATURE.md RECOVERY_STATUS.md scripts/build_private_tar.py
           if ! git diff --cached --quiet; then
             git commit -m 'Integrate Fichas Lumos recovery candidate v21'
             git push origin HEAD:recovery/preserve-bytecode

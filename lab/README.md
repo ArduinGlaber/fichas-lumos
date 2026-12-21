@@ -9,7 +9,7 @@ Isolated, reusable application-development laboratory. This branch is separate f
 
 ## Default technology policy
 Python is the default application logic language. For interfaces, prefer HTML5, CSS3 and JavaScript so the UI remains familiar and maintainable. The Android adapter is selected per project:
-- `python-webview`: Python application/service with a bundled web frontend in an Android WebView (target architecture; packaging adapter still under development).
+- `python-webview`: Python application/service with a bundled web frontend in an Android WebView (prototype adapter implemented; emulator/device validation remains).
 - `python-kivy`: Python-native UI when a WebView is unsuitable.
 - `python-beeware`: evaluate when platform integration justifies it.
 - Kotlin/Java or Flutter are optional specialist adapters only when measurable requirements justify them.
@@ -17,7 +17,7 @@ Python is the default application logic language. For interfaces, prefer HTML5, 
 The lab must not imply that a scaffold or a passing contract test is an installable APK. Android packaging, emulator validation and physical-device acceptance are separate gates.
 
 ## Current vertical slice
-A natural-language brief can be represented as a validated JSON project contract. The generator creates a runnable, maintainable Python + HTML/CSS/JS starter project and tests. This is a source-generation milestone, not yet an Android APK builder.
+A natural-language brief can be represented as a validated JSON project contract. The first generator is deliberately scoped to local note-taking apps and emits a runnable Python + HTML/CSS/JS scaffold, tests and a report of deferred requirements. An Android Chaquopy/WebView prototype can compile this sample into a debug APK; emulator and physical-device acceptance are still pending.
 
 ## Operating principles
 - ODD: Explore → resolve product uncertainty → size → RED/GREEN/REFACTOR → verify → record evidence.

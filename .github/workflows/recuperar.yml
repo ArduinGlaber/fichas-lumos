@@ -97,6 +97,8 @@ jobs:
           if count == 0: raise SystemExit("No se encontraron archivos .pyc; no se publica ningún contenido.")
           print(f"Archivos .pyc extraídos: {count}; bytes: {total}")
           PY
+          mkdir -p recovery-output/bytecode
+          cp -a /tmp/lumos-pyc/. recovery-output/bytecode/
 
       - name: Preparar herramientas de descompilación
         uses: dtolnay/rust-toolchain@stable
@@ -137,6 +139,7 @@ jobs:
             echo "- Herramienta: pycdc-rs (Rust), con soporte para Python 2.0–3.15."
             echo "- La salida debe revisarse antes de considerarse código ejecutable."
             echo "- Bytecode encontrado: $(find /tmp/lumos-pyc -type f -name '*.pyc' | wc -l)"
+            echo "- Bytecode original conservado en recovery-output/bytecode/ para permitir nuevas descompilaciones."
             echo "- Fuentes no vacías: $(find recovery-output/source -type f -name '*.py' -size +0c | wc -l)"
             echo "- Desensamblados no vacíos: $(find recovery-output/disassembly -type f -size +0c | wc -l)"
             echo "- Errores: $(test -f recovery-output/ERRORES.txt && wc -l < recovery-output/ERRORES.txt || echo 0)"

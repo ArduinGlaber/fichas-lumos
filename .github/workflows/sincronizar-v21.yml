@@ -192,6 +192,33 @@ jobs:
           unzip -l /tmp/fichas-lumos-v21-test.apk | grep 'assets/private.tar'
           rm -f /tmp/lumos-test.keystore /tmp/fichas-lumos-unsigned.apk /tmp/fichas-lumos-aligned.apk /tmp/private.tar
 
+      - name: Preparar carpeta de evidencias de emulación
+        run: mkdir -p /tmp/lumos-android-emulator
+
+      - name: Emular APK ARM64 en Android 15 (puerta de compatibilidad)
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          disk-size: 12G
+          emulator-options: -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: bash scripts/ci/android_emulator_smoke.sh /tmp/fichas-lumos-v21-test.apk
+
+      - name: Publicar evidencias de emulación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fichas-lumos-android-emulator-evidence
+          path: /tmp/lumos-android-emulator/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Publicar APK de prueba
         uses: actions/upload-artifact@v4
         with:

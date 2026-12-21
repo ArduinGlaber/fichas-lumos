@@ -35,7 +35,9 @@ jobs:
           test -s "$SRC/python/estudio.py"
           test -s "$SRC/scripts/build_private_tar.py"
           test -s "$SRC/.github/workflows/reconstruir-apk-v21.yml"
-          if find "$SRC" -type f \( -name clientes.json -o -name private.tar -o -name meta.json \) | grep -q .; then
+          # El fixture sintético python/tests/fixtures/clientes.json sí está permitido.
+          if find "$SRC" -type f \( -name private.tar -o -name meta.json \) -print -quit | grep -q . || \
+             find "$SRC" -type f -name clientes.json ! -path '*/tests/fixtures/*' -print -quit | grep -q .; then
             echo 'El paquete contiene datos privados o un private.tar no permitido.' >&2
             exit 1
           fi

@@ -104,7 +104,7 @@ def generate(contract,out):
   else:
    report["deferred_requirements"].append({"id":requirement["id"],"reason":"No matching generator capability is implemented yet."})
  (out/"generation-report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
- (out/'README.md').write_text('# '+contract['project']['name']+'\\n\\nRun python app.py and open http://127.0.0.1:8000. Python standard library only; data is stored in data/app.sqlite3. This is a partial runnable source scaffold, not a complete implementation of every brief requirement and not an Android APK. Photo attachment is deferred; see generation-report.json. Android packaging and device validation remain separate gates.\\n')
+ (out/'README.md').write_text('# '+contract['project']['name']+'\n\nRun python app.py and open http://127.0.0.1:8000. Python standard library only; data is stored in data/app.sqlite3. This is a partial runnable source scaffold, not a complete implementation of every brief requirement and not an Android APK. Photo attachment is deferred; see generation-report.json. Android packaging and device validation remain separate gates.\n')
  (out/'tests/test_app.py').write_text("""import json,tempfile,threading,unittest
 from http.server import HTTPServer
 from pathlib import Path

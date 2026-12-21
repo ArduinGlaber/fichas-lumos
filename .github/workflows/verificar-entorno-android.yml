@@ -1,0 +1,58 @@
+name: Verificar entorno de reconstrucción Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar herramientas Android
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool apksigner zipalign
+
+      - name: Descargar APK original solo para análisis temporal
+        env:
+          DRIVE_FILE_ID: 1xoACDKWFePIftnd64qpChM0e4GQ5jqQW
+        run: |
+          python3 -m pip install --user gdown
+          "$HOME/.local/bin/gdown" "https://drive.google.com/uc?id=$DRIVE_FILE_ID" -O /tmp/original.apk
+          test -s /tmp/original.apk
+          unzip -t /tmp/original.apk
+
+      - name: Comprobar runtime, manifest y estructura del APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/lumos-decoded
+          apktool d -f /tmp/original.apk -o /tmp/lumos-decoded
+          grep -q 'org.arudinglaber.fichaslumos' /tmp/lumos-decoded/AndroidManifest.xml
+          test -f /tmp/lumos-decoded/lib/arm64-v8a/libpython3.14.so
+          test -f /tmp/lumos-decoded/assets/private.tar
+          echo "APKTOOL_VERSION=$(apktool --version)" >> "$GITHUB_ENV"
+          echo "PYTHON_RUNTIME=3.14" >> "$GITHUB_ENV"
+          echo "PACKAGE_ID=org.arudinglaber.fichaslumos" >> "$GITHUB_ENV"
+          echo "Se confirma el runtime Python 3.14 y el paquete Android esperado."
+
+      - name: Comprobar recompilación técnica sin publicar APK
+        run: |
+          set -euo pipefail
+          apktool b /tmp/lumos-decoded -o /tmp/lumos-rebuilt-unsigned.apk
+          zipalign -f -p 4 /tmp/lumos-rebuilt-unsigned.apk /tmp/lumos-rebuilt-aligned.apk
+          keytool -genkeypair -v -keystore /tmp/lumos-test.keystore -storepass changeit -keypass changeit -alias lumos-ci -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Lumos CI,O=Recovery,C=US"
+          apksigner sign --ks /tmp/lumos-test.keystore --ks-pass pass:changeit --key-pass pass:changeit --out /tmp/lumos-rebuilt-signed.apk /tmp/lumos-rebuilt-aligned.apk
+          apksigner verify --verbose /tmp/lumos-rebuilt-signed.apk
+          echo "Recompilación, alineación y firma de prueba completadas. Este APK contiene el paquete original y NO se publica."
+
+      - name: Eliminar todos los materiales temporales
+        if: always()
+        run: |
+          rm -rf /tmp/lumos-decoded /tmp/original.apk /tmp/lumos-rebuilt-unsigned.apk /tmp/lumos-rebuilt-aligned.apk /tmp/lumos-rebuilt-signed.apk /tmp/lumos-test.keystore

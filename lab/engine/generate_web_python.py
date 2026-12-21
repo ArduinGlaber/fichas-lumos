@@ -48,14 +48,14 @@ def handler(store):
    except (ValueError,json.JSONDecodeError) as e:return self.reply({'error':str(e)},400)
   def do_PUT(self):
    import re
-   m=re.fullmatch(r'/api/notes/(\d+)',urlparse(self.path).path)
+   m=re.fullmatch(r'/api/notes/(\\d+)',urlparse(self.path).path)
    if not m:return self.send_error(404)
    try:x=self.body();return self.reply(store.save(x.get('title',''),x.get('body',''),int(m.group(1))))
    except KeyError:return self.reply({'error':'Not found'},404)
    except (ValueError,json.JSONDecodeError) as e:return self.reply({'error':str(e)},400)
   def do_DELETE(self):
    import re
-   m=re.fullmatch(r'/api/notes/(\d+)',urlparse(self.path).path)
+   m=re.fullmatch(r'/api/notes/(\\d+)',urlparse(self.path).path)
    if not m:return self.send_error(404)
    try:store.delete(m.group(1));return self.reply({'deleted':True})
    except KeyError:return self.reply({'error':'Not found'},404)

@@ -2,6 +2,10 @@ name: Verificar entorno de reconstrucción Android
 
 on:
   workflow_dispatch:
+  push:
+    branches: [recovery/preserve-bytecode]
+    paths:
+      - ".github/workflows/verificar-entorno-android.yml"
 
 permissions:
   contents: read

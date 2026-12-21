@@ -146,3 +146,25 @@ Tras reconstruir los dos bloques anteriores en la copia local:
 - `main.py` pasa `py_compile`, pero aún emite el aviso de `_reintentar` que sigue pendiente de reparación en esta copia.
 
 Estos son tests independientes nuevos y focalizados, no la suite descompilada. No prueban todavía persistencia real en disco, el contrato completo de Drive ni la interfaz Android. El cambio permanece local y no se ha publicado como código de aplicación.
+
+
+## Nueva funcionalidad solicitada: crear clientes
+
+El usuario pidió añadir la creación de nuevos clientes a la app. Se confirmó en el desensamblado de `Handler.do_POST` que no existe actualmente una ruta de alta individual; sí existe la edición por `/clientes/{id}/editar` y una ruta `/actualizar` que reemplaza el conjunto completo, por lo que no es seguro reutilizar esta última para crear una ficha.
+
+Se añadió `reconstruction/NEW_CLIENT_FEATURE.md` con el contrato y los criterios de aceptación de la nueva función.
+
+### Prototipo local del endpoint
+
+En la copia local de `main.py` se implementó un prototipo de `POST /clientes/nuevo`:
+- exige nombre no vacío y rechaza un ID enviado por el cliente;
+- genera un UUID en el servidor;
+- inicializa la ficha con valores compatibles con el esquema existente;
+- valida estado, prioridad, trabajos, pendientes, pares de documentos/instalación y estudio energético;
+- añade la ficha al conjunto existente sin reemplazar otras;
+- guarda localmente bajo el bloqueo y luego intenta sincronizar con Drive;
+- si Drive falla, conserva la ficha y marca la sincronización pendiente.
+
+Pruebas independientes locales del prototipo: 4 escenarios aprobados (alta con preservación de cliente previo y cola offline; nombre vacío; ID suministrado por cliente; estado inválido). Esto todavía no valida concurrencia real, reinicio, persistencia de fotos/planos ni integración visual. La advertencia conocida de `_reintentar` sigue en el archivo base reconstruido.
+
+**No se ha subido el prototipo como código de aplicación.** El repositorio solo contiene workflow y documentación; el artefacto del run 7 no incluye los archivos HTML/JS/CSS de la interfaz. Para completar la función de extremo a extremo hace falta recuperar el paquete de aplicación completo o los archivos reales del frontend. La implementación del endpoint queda como prototipo local, no como versión distribuible.

@@ -95,3 +95,5 @@ No incorporar el antiguo `private.tar` ni datos reales a GitHub, fixtures o arte
 - Regresiones focalizadas ejecutadas individualmente: **166 aprobadas**. Se excluyó deliberadamente `test_descargar_json.py`, que conserva aserciones defectuosas del proceso de descompilación.
 - Paquete actualizado: `lumos-recovery-working-set-v21.zip`, SHA-256 `4df1063c51adf2ed894bb16e4e7a52afacee123f4f1e350048af8dcfa268a2fe`. Solo conserva el fixture sintético de `python/tests/fixtures/clientes.json`; no incluye bases reales, adjuntos ni `private.tar` original.
 - La integración de fuentes en GitHub sigue siendo el bloqueo externo: no hay conectividad de red desde este entorno para hacer push. El script incluido sincroniza todos los tests, fuentes y workflow en la rama recovery, y deja explícito el comando de push.
+
+- Paquete local v21 consolidado: `lumos-recovery-working-set-v21.zip`, SHA-256 `659239747db82a20ca09d193fb941137781f104b9cd24bdf7d35cc77a95d417e`. Incluye fuentes, pruebas focalizadas, workflow de reconstrucción y script de empaquetado. No incluye `private.tar`, datos reales, fotos ni planos.

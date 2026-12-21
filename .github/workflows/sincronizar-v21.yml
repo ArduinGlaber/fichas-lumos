@@ -10,6 +10,11 @@ permissions:
   contents: write
   actions: read
 
+# Evita dos reconstrucciones simultáneas compitiendo por el commit del grafo.
+concurrency:
+  group: fichas-lumos-recovery-build
+  cancel-in-progress: false
+
 jobs:
   sync-and-build:
     runs-on: ubuntu-24.04
@@ -101,6 +106,8 @@ jobs:
           git add -f graphify-out/graph.json graphify-out/GRAPH_REPORT.md
           if ! git diff --cached --quiet; then
             git commit -m 'chore(graphify): refresh architecture graph'
+            git fetch origin recovery/preserve-bytecode
+            git rebase -X theirs origin/recovery/preserve-bytecode
             git push origin HEAD:recovery/preserve-bytecode
           else
             echo 'Graphify no detectó cambios estructurales.'

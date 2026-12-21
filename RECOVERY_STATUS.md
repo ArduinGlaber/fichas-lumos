@@ -71,3 +71,16 @@ No incorporar el antiguo `private.tar` ni datos reales a GitHub, fixtures o arte
 - La importación no debe sobrescribir silenciosamente una base existente ni ejecutarse si hay cambios locales pendientes; debe validar IDs/estructura y pedir confirmación.
 - Se documentó el flujo y las pruebas de aceptación en `reconstruction/NEW_CLIENT_FEATURE.md`.
 - Los datos reales permanecerán fuera del repositorio, del APK y de los artifacts públicos. El usuario los cargará desde archivos externos en el dispositivo.
+
+
+## Iteración 2026-12-21 — import/export y simplificación
+
+- Candidato local actualizado a versión 21.
+- Se añadieron `GET /exportar-clientes` y `POST /importar-clientes` con JSON externo de hasta 5 MB, IDs válidos y únicos, confirmación explícita de reemplazo y bloqueo si hay sincronización pendiente.
+- El frontend ahora distingue «Importar clientes (JSON)» de «Exportar clientes (JSON)». El ZIP de fotos y planos continúa separado y se restaura después del JSON.
+- `leer_datos()` tolera una instalación sin `clientes.json` embebido y devuelve una base vacía.
+- Se retiró del candidato la actualización modular de esquemas (UI, rutas y motor delta), según la decisión del propietario de prescindir de esa función.
+- JavaScript pasa `node --check`; `main.py` y `estudio.py` pasan `py_compile`.
+- Pruebas por archivo: 166 aprobadas en los módulos vigentes, incluidas 3 nuevas de import/export y 63 de estudio energético. Las suites de prueba se ejecutan por módulo porque algunos fixtures recuperados dejan hilos HTTP activos y una ejecución monolítica excede el tiempo límite.
+- No se ha reconstruido APK ni se ha probado en dispositivo. En este entorno no están disponibles Apktool, Android SDK/build-tools ni CPython 3.14.
+- Los cambios fuente completos permanecen en el paquete de trabajo local; este commit actualiza documentación solamente. No se modifica `main`.

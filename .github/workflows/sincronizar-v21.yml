@@ -26,7 +26,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --disable-pip-version-check gdown
-          gdown --fuzzy 'https://drive.google.com/file/d/16WGEXEZ3gR4QMDjK9Kx1tbSUwnZt63jI/view?usp=drivesdk' -O /tmp/lumos-v21.zip
+          gdown '16WGEXEZ3gR4QMDjK9Kx1tbSUwnZt63jI' -O /tmp/lumos-v21.zip
           echo 'a7327a421820b90637c5c7a17f5c71d5e21f6ebd2a210fe23206b11952ad0fc2  /tmp/lumos-v21.zip' | sha256sum --check
           mkdir -p /tmp/lumos-v21
           unzip -q /tmp/lumos-v21.zip -d /tmp/lumos-v21

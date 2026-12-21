@@ -1,0 +1,72 @@
+name: Lumos Lab - Android Python WebView prototype
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [lab/natural-language-app-builder]
+    paths:
+      - 'lab/adapters/android-webview/**'
+      - 'lab/engine/generate_web_python.py'
+      - 'lab/examples/**'
+      - '.github/workflows/lab-android-webview.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-smoke-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout lab branch
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+      - name: Generate source and assemble Android debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check 'jsonschema>=4.23,<5'
+          python3 lab/engine/generate_web_python.py lab/examples/simple-field-notes.project.json --out "$RUNNER_TEMP/generated"
+          cp -a lab/adapters/android-webview/template/. "$RUNNER_TEMP/android-app/"
+          mkdir -p "$RUNNER_TEMP/android-app/app/src/main/python/web"
+          cp -a "$RUNNER_TEMP/generated/web/." "$RUNNER_TEMP/android-app/app/src/main/python/web/"
+          cd "$RUNNER_TEMP/android-app"
+          gradle --no-daemon --stacktrace :app:assembleDebug
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/apk/lumos-python-webview-debug.apk"
+          sha256sum "$RUNNER_TEMP/apk/lumos-python-webview-debug.apk" | tee "$RUNNER_TEMP/apk/SHA256SUMS.txt"
+      - name: Boot emulator and smoke test app launch
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb install "$RUNNER_TEMP/apk/lumos-python-webview-debug.apk"
+            adb shell am start -n org.lumos.generated/.MainActivity
+            sleep 8
+            adb shell pidof org.lumos.generated
+            adb logcat -d -t 3000 | grep -E "Python|Chaquopy|chromium|AndroidRuntime" | tail -80 || true
+      - name: Upload debug APK and checksum
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumos-python-webview-android-debug
+          path: ${{ runner.temp }}/apk/
+          if-no-files-found: warn
+          retention-days: 7

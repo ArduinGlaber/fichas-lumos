@@ -1,0 +1,76 @@
+name: Explore Fichas Lumos con Graphify
+
+on:
+  push:
+    branches: [feature/android-emulator-ci]
+    paths:
+      - '.github/workflows/explore-graphify.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  graphify-explore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout de la rama de trabajo
+        uses: actions/checkout@v4
+        with:
+          ref: feature/android-emulator-ci
+          fetch-depth: 0
+
+      - name: Preparar Python para Graphify
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar Graphify oficial
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check 'graphifyy==0.9.132'
+          graphify --version
+
+      - name: Generar grafo estructural sin llamadas a modelos
+        shell: bash
+        run: |
+          set -euo pipefail
+          graphify extract . --code-only
+          test -s graphify-out/graph.json
+          test -s graphify-out/GRAPH_REPORT.md
+          graphify query "Describe el flujo de arranque Android, el backend Python, la interfaz web y las pruebas de clientes" --graph graphify-out/graph.json
+          {
+            echo '## Graphify — Explore inicial'
+            echo
+            echo 'Versión fijada: graphifyy 0.9.132'
+            echo
+            echo 'Extracción AST local; sin API keys ni extracción semántica remota.'
+            echo
+            cat graphify-out/GRAPH_REPORT.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar mapa consultable en la rama de trabajo
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f graphify-out/graph.json graphify-out/GRAPH_REPORT.md
+          if ! git diff --cached --quiet; then
+            git commit -m 'chore(graphify): add initial architecture graph'
+            git push origin HEAD:feature/android-emulator-ci
+          else
+            echo 'El grafo ya está actualizado.'
+          fi
+
+      - name: Conservar informe como evidencia
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumos-graphify-explore
+          path: |
+            graphify-out/graph.json
+            graphify-out/GRAPH_REPORT.md
+          if-no-files-found: error
+          retention-days: 14

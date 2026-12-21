@@ -92,6 +92,7 @@ jobs:
           python -m pip install --disable-pip-version-check 'graphifyy==0.9.132'
           graphify --version
           graphify extract . --code-only
+          graphify cluster-only . --no-label
           test -s graphify-out/graph.json
           test -s graphify-out/GRAPH_REPORT.md
           graphify query "Explica el arranque Android, la carga de Python/Kivy, la interfaz web, el almacenamiento de clientes y sus pruebas" --graph graphify-out/graph.json

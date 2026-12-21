@@ -33,7 +33,7 @@ A natural-language brief can be represented as a validated JSON project contract
 - [x] CI workflow to validate a brief and publish a build-plan artifact.
 - [x] First Python + HTML/CSS/JS source scaffold generator.
 - [x] Generated-project smoke tests in CI.
-- [x] Android WebView + embedded Python adapter prototype (Chaquopy); APK CI build/emulator smoke test pending.
+- [x] Android WebView + embedded Python adapter prototype (Chaquopy); debug APK compilation validated, emulator smoke test pending.
 - [ ] Android UI/instrumentation and emulator test harness for generated projects.
 - [ ] External-project modification adapter.
 - [ ] APK inspection/recovery adapter.

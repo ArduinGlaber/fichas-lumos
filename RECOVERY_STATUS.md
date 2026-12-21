@@ -40,3 +40,12 @@ No incorporar el antiguo `private.tar` ni datos reales a GitHub, fixtures o arte
 2. Probar la interfaz en Android WebView.
 3. Recuperar el empaquetado Python/Kivy y generar un `private.tar` saneado.
 4. Recompilar/firmar APK y probar instalación, fotos, planos, Drive, cola offline, actualización y restauración.
+
+
+## Preparación de compilación (2026-12-21)
+
+- Se añadió `.github/workflows/verificar-entorno-android.yml` para ejecutar manualmente una comprobación real de Apktool, zipalign y apksigner.
+- El workflow descarga el APK original únicamente dentro del runner efímero, verifica el runtime Python 3.14 y recompila/alinea/firma una copia de prueba.
+- Por seguridad, no publica APK ni artifacts: el APK original contiene `private.tar` con información privada. Los archivos temporales y la clave efímera se eliminan al finalizar.
+- Esta comprobación valida la cadena Android de recompilación; **no** genera todavía la APK reconstruida con el código recuperado. Falta integrar el conjunto de fuentes candidatas y reconstruir el paquete privado saneado compatible con el cargador original.
+- La firma de prueba es desechable. La futura APK de prueba tendrá una clave nueva de distribución, que se guardará en GitHub Actions Secrets y no en el repositorio.

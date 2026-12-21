@@ -203,6 +203,9 @@ jobs:
           sw_vers >> "${RUNNER_TEMP}/lumos-emulator-evidence/runner.txt"
           sysctl -n machdep.cpu.brand_string >> "${RUNNER_TEMP}/lumos-emulator-evidence/runner.txt" 2>&1 || true
 
+      - name: Validar sintaxis del smoke test Android
+        run: bash -n scripts/android-emulator-smoke.sh
+
       - name: Emular instalación y arranque Android antes de publicar
         uses: ReactiveCircus/android-emulator-runner@v2
         with:

@@ -34,6 +34,29 @@ def validate(project_path: Path, schema_path: Path) -> dict[str, Any]:
     return project
 
 def build_plan(project: dict[str, Any]) -> dict[str, Any]:
+    target = project["target"]
+    requested_stack = target.get("stack", "auto")
+    if requested_stack == "auto":
+        resolved_adapter = "python-webview" if target["platform"] == "android" else "python-web-source"
+    else:
+        resolved_adapter = requested_stack
+    android_target = target["platform"] == "android"
+    stages = [
+        "resolve_stack_and_dependencies",
+        "generate_python_web_source",
+        "run_unit_and_static_checks",
+    ]
+    blockers = []
+    if android_target:
+        stages.extend(["build_debug_apk", "run_android_emulator_tests"])
+        blockers.extend([
+            "Android Python/WebView adapter is a prototype and must pass reproducible build and emulator validation.",
+            "Functional UI tests and physical-device acceptance remain mandatory for Android delivery."
+        ])
+    else:
+        stages.append("package_web_source_archive")
+        blockers.append("A dedicated deployment/desktop packaging adapter is not implemented yet.")
+    stages.append("publish_source_and_evidence")
     return {
         "plan_version": 1,
         "status": "source_generation_available",
@@ -42,22 +65,16 @@ def build_plan(project: dict[str, Any]) -> dict[str, Any]:
         "project_id": project["project"]["id"],
         "project_name": project["project"]["name"],
         "goal": project["brief"]["user_goal"],
-        "target": project["target"],
+        "target": target,
         "requirements": project["requirements"],
         "acceptance": project["acceptance"],
         "privacy": project["privacy"],
-        "selected_adapter": project["target"].get("stack", "auto"),
-        "ui_strategy": project["target"].get("frontend", "html-css-js"),
-        "logic_language": project["target"].get("backend", "python"),
-        "planned_stages": [
-            "resolve_stack_and_dependencies", "generate_python_web_source",
-            "run_unit_and_static_checks", "build_debug_apk",
-            "run_android_emulator_tests", "publish_source_and_evidence"
-        ],
-        "blocked_on": [
-            "Android Python/WebView adapter is a prototype and must pass reproducible build and emulator validation.",
-            "Functional UI tests and physical-device acceptance remain mandatory for Android delivery."
-        ]
+        "requested_stack": requested_stack,
+        "resolved_adapter": resolved_adapter,
+        "ui_strategy": target.get("frontend", "html-css-js"),
+        "logic_language": target.get("backend", "python"),
+        "planned_stages": stages,
+        "blocked_on": blockers
     }
 
 def main() -> int:

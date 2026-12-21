@@ -76,3 +76,8 @@ Se implementó en el conjunto de trabajo local el flujo separado de importación
 Pruebas nuevas: roundtrip import/export, confirmación obligatoria, IDs conservados, JSON inválido, IDs duplicados, estado sin mutación tras rechazo y bloqueo por sincronización pendiente. Las tres pruebas nuevas pasan. También pasan 44 pruebas focalizadas de alta, edición, frontend, adjuntos, sincronización y concurrencia.
 
 La implementación todavía necesita prueba interactiva en Android WebView y una APK reconstruida. El código actualizado está en el paquete local de trabajo; no se ha incorporado todavía a esta rama porque el entorno de ejecución no dispone de una vía de transferencia de archivos hacia GitHub para esos archivos fuente.
+
+
+### Protección adicional de adjuntos
+
+Al importar una base nueva, el candidato también reinicia la metadata de fotos/planos y elimina los archivos adjuntos locales antiguos para que no se mezclen con registros nuevos que reutilicen un ID. La operación conserva copias temporales de la base y metadata para revertir el guardado si falla la escritura de cualquiera de los dos archivos. Después se restaura el ZIP de respaldo, que vuelve a asociar los adjuntos mediante los IDs originales.

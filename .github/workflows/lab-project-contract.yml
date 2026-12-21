@@ -11,7 +11,10 @@ on:
   push:
     branches: [lab/natural-language-app-builder]
     paths:
-      - 'lab/**'
+      - 'lab/PROJECT_SPEC.schema.json'
+      - 'lab/engine/**'
+      - 'lab/tests/**'
+      - 'lab/examples/**'
       - '.github/workflows/lab-project-contract.yml'
 
 permissions:

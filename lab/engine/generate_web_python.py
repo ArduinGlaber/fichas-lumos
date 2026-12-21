@@ -82,6 +82,10 @@ $('#notes').onclick=async e=>{try{let a=e.target.closest('[data-edit]'),d=e.targ
 """
 def generate(contract,out):
  target=contract["target"]
+ goal=contract["brief"]["user_goal"].lower()
+ descriptions=" ".join(item["description"].lower() for item in contract["requirements"])
+ if "note" not in goal and "note" not in descriptions:
+  raise ValueError("This first generator is scoped to local note-taking applications.")
  if target.get("stack","auto") not in ("auto","python-webview"):
   raise ValueError("This generator supports only auto or python-webview stacks.")
  if target.get("backend","python") != "python" or target.get("frontend","html-css-js") not in ("html-css-js","auto"):
@@ -90,7 +94,17 @@ def generate(contract,out):
  out.mkdir(parents=True,exist_ok=True);(out/'web').mkdir();(out/'tests').mkdir()
  (out/'app.py').write_text(APP);(out/'web/index.html').write_text(HTML.replace('{{NAME}}',contract['project']['name']));(out/'web/style.css').write_text(CSS);(out/'web/app.js').write_text(JS)
  (out/'project-spec.json').write_text(json.dumps(contract,indent=2,ensure_ascii=False)+'\n')
- (out/'README.md').write_text('# '+contract['project']['name']+'\\n\\nRun python app.py and open http://127.0.0.1:8000. Python standard library only; data is stored in data/app.sqlite3. This is a runnable source scaffold, not an Android APK. Android packaging and device validation remain separate gates.\\n')
+ report={"status":"partial_scaffold","template":"local-notes-python-web","implemented_capabilities":["local note create/read/update/delete","local text search","SQLite persistence on device","bundled offline HTML/CSS/JavaScript UI"],"deferred_requirements":[]}
+ for requirement in contract["requirements"]:
+  description=requirement["description"].lower()
+  if any(word in description for word in ("photo","image","camera","attachment","attach")):
+   report["deferred_requirements"].append({"id":requirement["id"],"reason":"Photo/media picker and attachment storage are not implemented in this vertical slice."})
+  elif any(word in description for word in ("note","search","offline","private","local")):
+   continue
+  else:
+   report["deferred_requirements"].append({"id":requirement["id"],"reason":"No matching generator capability is implemented yet."})
+ (out/"generation-report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
+ (out/'README.md').write_text('# '+contract['project']['name']+'\\n\\nRun python app.py and open http://127.0.0.1:8000. Python standard library only; data is stored in data/app.sqlite3. This is a partial runnable source scaffold, not a complete implementation of every brief requirement and not an Android APK. Photo attachment is deferred; see generation-report.json. Android packaging and device validation remain separate gates.\\n')
  (out/'tests/test_app.py').write_text("""import json,tempfile,threading,unittest
 from http.server import HTTPServer
 from pathlib import Path

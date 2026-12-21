@@ -22,6 +22,17 @@ capture_diagnostics() {
 trap capture_diagnostics EXIT
 
 test -s "$APK"
+AAPT="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0/aapt"
+"$AAPT" dump badging "$APK" > "$EVIDENCE/apk-badging.txt"
+MIN_SDK="$(sed -n "s/^sdkVersion:'\\([0-9][0-9]*\\)'.*/\\1/p" "$EVIDENCE/apk-badging.txt" | head -n1)"
+if [[ -z "$MIN_SDK" || "$MIN_SDK" -gt 30 ]]; then
+  echo "::error::La APK no declara un minSdk compatible con Android 11 (API 30): ${MIN_SDK:-desconocido}."
+  exit 1
+fi
+grep -F "native-code: 'arm64-v8a'" "$EVIDENCE/apk-badging.txt" >/dev/null || {
+  echo "::error::No se encontró la ABI ARM64 esperada en la APK."
+  exit 1
+}
 adb wait-for-device
 adb shell getprop sys.boot_completed | grep -q '^1$'
 
